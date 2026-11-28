@@ -532,8 +532,8 @@ export default function NewCampaignPage() {
         </div>
       </section>
 
-      {/* Sticky Footer Actions per UI-UX.md Section 5.6 & 6.4 */}
-      <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-border bg-card py-3 px-6 shadow-md">
+      {/* Sticky Footer Actions pinned cleanly inside container */}
+      <div className="sticky bottom-0 -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 py-3.5 border-t border-border bg-card/95 backdrop-blur-md shadow-lg z-20 mt-8">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <Link href="/campaigns">
             <Button variant="ghost" size="sm" className="h-9 text-xs">
@@ -545,7 +545,7 @@ export default function NewCampaignPage() {
               variant="outline"
               disabled={isSubmitting}
               onClick={() => handleSubmit(false)}
-              className="h-9 text-xs"
+              className="h-9 text-xs active:scale-[0.98] transition-transform"
             >
               {isSubmitting ? (
                 <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -555,7 +555,7 @@ export default function NewCampaignPage() {
             <Button
               disabled={isSubmitting}
               onClick={() => handleSubmit(true)}
-              className="h-9 text-xs"
+              className="h-9 text-xs active:scale-[0.98] transition-transform"
             >
               {isSubmitting ? (
                 <>

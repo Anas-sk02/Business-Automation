@@ -72,9 +72,9 @@ export function TaskRow({
       case "urgent":
         return "text-destructive bg-destructive/10 border-destructive/30";
       case "high":
-        return "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800";
+        return "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60";
       case "medium":
-        return "text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800";
+        return "text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60";
       default:
         return "text-muted-foreground bg-muted border-border";
     }

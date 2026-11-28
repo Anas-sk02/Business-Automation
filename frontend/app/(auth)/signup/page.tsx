@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Eye, EyeOff, Loader2, Check, X, Mail } from "lucide-react";
+import { Eye, EyeOff, Loader2, Check, X, Mail, Sparkles } from "lucide-react";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -78,8 +78,8 @@ export default function SignupPage() {
         setIsConfirmedStep(true);
         setIsLoading(false);
       } else {
-        // Immediate login
-        router.push("/");
+        // Immediate login -> redirect directly to dashboard work queue
+        router.push("/today");
         router.refresh();
       }
     } catch {
@@ -108,34 +108,46 @@ export default function SignupPage() {
 
   if (isConfirmedStep) {
     return (
-      <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-background">
-        <div className="w-full max-w-[400px] space-y-6 text-center">
-          <div className="mx-auto w-12 h-12 rounded-full bg-petrol-soft flex items-center justify-center text-primary">
+      <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#f6faf7] text-[#10251a]">
+        <div className="w-full max-w-[420px] bg-white border border-[#e5ece7] rounded-2xl p-6 sm:p-8 shadow-[0_10px_30px_rgba(28,69,48,0.06)] space-y-6 text-center text-[#10251a]">
+          <div className="flex items-center justify-between pb-2 border-b border-[#e5ece7]">
+            <Link href="/" className="flex items-center gap-2 font-extrabold text-base tracking-tight font-head">
+              <span className="w-7 h-7 rounded-[9px] bg-gradient-to-br from-[#1ac77e] to-[#087753] flex items-center justify-center text-white shadow-xs">
+                <Sparkles className="w-3.5 h-3.5" />
+              </span>
+              <span className="text-[#10251a]">SignalForge</span>
+            </Link>
+            <Link href="/" className="text-xs text-[#68786e] hover:text-[#10251a] transition-colors">
+              ← Back to site
+            </Link>
+          </div>
+
+          <div className="mx-auto w-12 h-12 rounded-full bg-[#eaf7ef] flex items-center justify-center text-[#0e9f6e]">
             <Mail className="h-6 w-6" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold font-head tracking-tight text-[#10251a]">
               Check your email
             </h1>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-[#68786e]">
               We sent a verification link to{" "}
-              <span className="font-medium text-foreground">{email}</span>. Click the link to complete your signup.
+              <span className="font-semibold text-[#10251a]">{email}</span>. Click the link to complete your signup.
             </p>
           </div>
 
           {resendStatus && (
-            <p className="text-xs text-muted-foreground">{resendStatus}</p>
+            <p className="text-xs text-[#68786e]">{resendStatus}</p>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-3 pt-2">
             <Button
               variant="outline"
-              className="w-full"
+              className="w-full border-[#dce6df] text-[#10251a] hover:bg-[#f6faf7]"
               onClick={handleResendEmail}
             >
               Resend email
             </Button>
-            <Link href="/login" className="block text-sm text-primary hover:underline">
+            <Link href="/login" className="block text-sm text-[#0e9f6e] hover:underline font-semibold">
               Return to sign in
             </Link>
           </div>
@@ -145,26 +157,38 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-background">
-      <div className="w-full max-w-[400px] space-y-6">
+    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#f6faf7] text-[#10251a]">
+      <div className="w-full max-w-[420px] bg-white border border-[#e5ece7] rounded-2xl p-6 sm:p-8 shadow-[0_10px_30px_rgba(28,69,48,0.06)] space-y-6 text-[#10251a]">
+        <div className="flex items-center justify-between pb-2 border-b border-[#e5ece7]">
+          <Link href="/" className="flex items-center gap-2 font-extrabold text-base tracking-tight font-head">
+            <span className="w-7 h-7 rounded-[9px] bg-gradient-to-br from-[#1ac77e] to-[#087753] flex items-center justify-center text-white shadow-xs">
+              <Sparkles className="w-3.5 h-3.5" />
+            </span>
+            <span className="text-[#10251a]">SignalForge</span>
+          </Link>
+          <Link href="/" className="text-xs text-[#68786e] hover:text-[#10251a] transition-colors">
+            ← Back to site
+          </Link>
+        </div>
+
         <div className="space-y-1 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            SignalForge
+          <h1 className="text-2xl font-bold font-head tracking-tight text-[#10251a]">
+            Create an account
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Create an account to start your work queue
+          <p className="text-xs text-[#68786e]">
+            Get started with your SignalForge workspace
           </p>
         </div>
 
         {errorMsg && (
-          <div className="p-3 text-sm rounded-md bg-problem-soft text-problem border border-problem/30">
+          <div className="p-3 text-sm rounded-md bg-[#fff0ed] text-[#e02424] border border-[#e02424]/30">
             {errorMsg}
           </div>
         )}
 
         <form onSubmit={handleSignup} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="fullName">Full name</Label>
+            <Label htmlFor="fullName" className="text-[#10251a]">Full name</Label>
             <Input
               id="fullName"
               type="text"
@@ -174,11 +198,12 @@ export default function SignupPage() {
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               disabled={isLoading}
+              className="bg-white border-[#dce6df] text-[#10251a] placeholder:text-[#8ea598] focus-visible:ring-[#0e9f6e]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="email">Email address</Label>
+            <Label htmlFor="email" className="text-[#10251a]">Email address</Label>
             <Input
               id="email"
               type="email"
@@ -188,11 +213,12 @@ export default function SignupPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={isLoading}
+              className="bg-white border-[#dce6df] text-[#10251a] placeholder:text-[#8ea598] focus-visible:ring-[#0e9f6e]"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password" className="text-[#10251a]">Password</Label>
             <div className="relative">
               <Input
                 id="password"
@@ -203,12 +229,12 @@ export default function SignupPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
-                className="pr-10"
+                className="pr-10 bg-white border-[#dce6df] text-[#10251a] placeholder:text-[#8ea598] focus-visible:ring-[#0e9f6e]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#68786e] hover:text-[#10251a] transition-colors"
                 tabIndex={-1}
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
@@ -223,11 +249,11 @@ export default function SignupPage() {
             {/* Password requirements indicators */}
             {password.length > 0 && (
               <div className="pt-2 space-y-1 text-xs">
-                <div className={`flex items-center gap-1.5 ${hasMinLength ? "text-good" : "text-muted-foreground"}`}>
+                <div className={`flex items-center gap-1.5 ${hasMinLength ? "text-[#0e9f6e]" : "text-[#68786e]"}`}>
                   {hasMinLength ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
                   <span>At least 8 characters</span>
                 </div>
-                <div className={`flex items-center gap-1.5 ${hasNumber ? "text-good" : "text-muted-foreground"}`}>
+                <div className={`flex items-center gap-1.5 ${hasNumber ? "text-[#0e9f6e]" : "text-[#68786e]"}`}>
                   {hasNumber ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
                   <span>At least 1 number</span>
                 </div>
@@ -237,7 +263,7 @@ export default function SignupPage() {
 
           <Button
             type="submit"
-            className="w-full"
+            className="w-full bg-[#0e9f6e] hover:bg-[#087753] text-white font-semibold transition-colors"
             disabled={isLoading || !hasMinLength || !hasNumber}
           >
             {isLoading ? (
@@ -251,11 +277,11 @@ export default function SignupPage() {
           </Button>
         </form>
 
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-sm text-[#68786e]">
           Already have an account?{" "}
           <Link
             href="/login"
-            className="text-primary hover:underline font-medium"
+            className="text-[#0e9f6e] hover:underline font-semibold"
           >
             Sign in
           </Link>

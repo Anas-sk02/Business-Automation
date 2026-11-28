@@ -71,7 +71,7 @@ function getStatusBadge(status: CampaignStatus) {
 function getTaskTypeChip(taskType: string) {
   switch (taskType) {
     case "review_reply":
-      return { label: "Replied", style: "border-primary/30 text-primary bg-primary/10" };
+      return { label: "Replied", style: "border-primary/30 text-primary bg-secondary" };
     case "approve_message":
       return { label: "Draft", style: "border-blue-500/30 text-blue-600 dark:text-blue-400 bg-blue-500/10" };
     case "callback":
@@ -153,51 +153,51 @@ export default function TodayPage() {
       </div>
 
       {/* Four Work Queue Metrics in Single Line with Dividers per UI-UX.md Section 6.2 */}
-      <div className="py-3 px-4 rounded-md bg-card border border-border flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+      <div className="p-2 sm:py-3 sm:px-4 rounded-xl bg-card border border-border shadow-xs flex flex-wrap items-center gap-1 sm:gap-2 text-sm">
         <Link
           href="/pipeline"
-          className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all duration-150"
         >
-          <span className="font-semibold text-foreground tabular-nums">
-            {repliesWaitingCount}
+          <span className="font-bold text-foreground tabular-nums text-base">
+            {isLoading ? <span className="inline-block w-4 h-4 rounded bg-muted animate-pulse align-middle" /> : repliesWaitingCount}
           </span>
-          <span>replies waiting</span>
+          <span className="text-xs sm:text-sm">replies waiting</span>
         </Link>
 
-        <span className="text-border hidden sm:inline">|</span>
+        <span className="text-border/70 hidden sm:inline px-1">|</span>
 
         <Link
           href="/tasks"
-          className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all duration-150"
         >
-          <span className="font-semibold text-foreground tabular-nums">
-            {draftsToApproveCount}
+          <span className="font-bold text-foreground tabular-nums text-base">
+            {isLoading ? <span className="inline-block w-4 h-4 rounded bg-muted animate-pulse align-middle" /> : draftsToApproveCount}
           </span>
-          <span>drafts to approve</span>
+          <span className="text-xs sm:text-sm">drafts to approve</span>
         </Link>
 
-        <span className="text-border hidden sm:inline">|</span>
+        <span className="text-border/70 hidden sm:inline px-1">|</span>
 
         <Link
           href="/pipeline"
-          className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all duration-150"
         >
-          <span className="font-semibold text-foreground tabular-nums">
-            {followupsDueCount}
+          <span className="font-bold text-foreground tabular-nums text-base">
+            {isLoading ? <span className="inline-block w-4 h-4 rounded bg-muted animate-pulse align-middle" /> : followupsDueCount}
           </span>
-          <span>follow-ups due</span>
+          <span className="text-xs sm:text-sm">follow-ups due</span>
         </Link>
 
-        <span className="text-border hidden sm:inline">|</span>
+        <span className="text-border/70 hidden sm:inline px-1">|</span>
 
         <Link
           href="/tasks"
-          className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all duration-150"
         >
-          <span className="font-semibold text-foreground tabular-nums">
-            {tasksOverdueCount}
+          <span className="font-bold text-foreground tabular-nums text-base">
+            {isLoading ? <span className="inline-block w-4 h-4 rounded bg-muted animate-pulse align-middle" /> : tasksOverdueCount}
           </span>
-          <span>tasks overdue</span>
+          <span className="text-xs sm:text-sm">tasks overdue</span>
         </Link>
       </div>
 
@@ -218,9 +218,19 @@ export default function TodayPage() {
         </div>
 
         {isLoading ? (
-          <div className="p-6 rounded-md bg-card border border-border space-y-2">
-            <div className="h-4 bg-muted rounded w-1/3 animate-pulse" />
-            <div className="h-4 bg-muted rounded w-1/2 animate-pulse" />
+          <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center justify-between p-3.5">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-5 rounded-full bg-muted animate-pulse" />
+                  <div className="space-y-1">
+                    <div className="w-48 h-3.5 bg-muted rounded animate-pulse" />
+                    <div className="w-32 h-2.5 bg-muted/60 rounded animate-pulse" />
+                  </div>
+                </div>
+                <div className="w-16 h-3 bg-muted rounded animate-pulse" />
+              </div>
+            ))}
           </div>
         ) : upcomingTasks.length === 0 ? (
           <div className="p-8 rounded-md bg-card border border-border text-center space-y-2">
@@ -229,7 +239,7 @@ export default function TodayPage() {
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-border rounded-md border border-border bg-card overflow-hidden">
+          <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-xs overflow-hidden">
             {upcomingTasks.slice(0, 5).map((task) => {
               const chip = getTaskTypeChip(task.task_type);
               const isOverdue =
@@ -324,9 +334,19 @@ export default function TodayPage() {
         </div>
 
         {isLoading ? (
-          <div className="p-6 rounded-md bg-card border border-border space-y-2">
-            <div className="h-4 bg-muted rounded w-1/3 animate-pulse" />
-            <div className="h-4 bg-muted rounded w-1/2 animate-pulse" />
+          <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+            <div className="h-9 bg-muted/30 px-4 flex items-center justify-between">
+              <div className="w-24 h-3 bg-muted rounded animate-pulse" />
+              <div className="w-16 h-3 bg-muted rounded animate-pulse" />
+              <div className="w-12 h-3 bg-muted rounded animate-pulse" />
+            </div>
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-10 px-4 flex items-center justify-between">
+                <div className="w-36 h-3.5 bg-muted rounded animate-pulse" />
+                <div className="w-16 h-5 rounded-full bg-muted/80 animate-pulse" />
+                <div className="w-8 h-3.5 bg-muted rounded animate-pulse" />
+              </div>
+            ))}
           </div>
         ) : campaigns.length === 0 ? (
           /* First-time Onboarding State per UI-UX.md Section 6.2 */
@@ -350,7 +370,7 @@ export default function TodayPage() {
           </div>
         ) : (
           /* Small summary table per UI-UX.md Section 6.2 */
-          <div className="rounded-md border border-border bg-card overflow-hidden">
+          <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-border bg-muted/30 text-muted-foreground h-9">

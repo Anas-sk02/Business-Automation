@@ -268,10 +268,48 @@ function CampaignDetailContent({
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <div className="h-4 bg-muted rounded w-32 animate-pulse" />
-        <div className="h-8 bg-muted rounded w-64 animate-pulse" />
-        <div className="h-24 bg-card border border-border rounded-md animate-pulse" />
+      <div className="space-y-8">
+        <div className="space-y-2">
+          <div className="h-4 bg-muted rounded w-36 animate-pulse" />
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div className="flex items-center gap-3">
+              <div className="h-8 bg-muted rounded w-56 animate-pulse" />
+              <div className="h-6 bg-muted rounded-full w-20 animate-pulse" />
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="h-8 bg-muted rounded w-28 animate-pulse" />
+              <div className="h-8 bg-muted rounded w-24 animate-pulse" />
+            </div>
+          </div>
+        </div>
+
+        {/* Metric strip skeleton */}
+        <div className="p-4 rounded-xl bg-card border border-border shadow-xs grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="space-y-1.5">
+              <div className="h-3 bg-muted rounded w-20 animate-pulse" />
+              <div className="h-6 bg-muted rounded w-28 animate-pulse" />
+              <div className="h-2.5 bg-muted/60 rounded w-36 animate-pulse" />
+            </div>
+          ))}
+        </div>
+
+        {/* Table skeleton */}
+        <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+          <div className="h-10 bg-muted/40 px-4 flex items-center justify-between">
+            <div className="h-4 bg-muted rounded w-32 animate-pulse" />
+            <div className="h-8 bg-muted rounded w-48 animate-pulse" />
+          </div>
+          <div className="divide-y divide-border">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-12 px-4 flex items-center justify-between">
+                <div className="h-4 bg-muted rounded w-40 animate-pulse" />
+                <div className="h-4 bg-muted rounded w-24 animate-pulse" />
+                <div className="h-6 bg-muted rounded-full w-16 animate-pulse" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }
@@ -392,8 +430,11 @@ function CampaignDetailContent({
                 size="sm"
                 disabled={actionLoading}
                 onClick={handleBatchAudit}
-                className="h-8 text-xs border-border hover:bg-muted"
+                className="h-8 text-xs border-border hover:bg-muted active:scale-[0.98] transition-all"
               >
+                {actionLoading ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : null}
                 Batch audit
               </Button>
             )}
@@ -405,8 +446,11 @@ function CampaignDetailContent({
                 size="sm"
                 disabled={actionLoading}
                 onClick={handleBatchAnalyze}
-                className="h-8 text-xs border-border hover:bg-muted"
+                className="h-8 text-xs border-border hover:bg-muted active:scale-[0.98] transition-all"
               >
+                {actionLoading ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : null}
                 Batch analyze
               </Button>
             )}

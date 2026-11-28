@@ -78,7 +78,7 @@ export default function PipelinePage() {
   };
 
   return (
-    <div className="flex flex-col flex-1 p-6 space-y-4">
+    <div className="flex flex-col flex-1 space-y-4">
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -136,8 +136,11 @@ export default function PipelinePage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => loadPipeline(selectedCampaignId)}
-            className="text-xs"
+            onClick={() => {
+              setLoading(true);
+              loadPipeline(selectedCampaignId);
+            }}
+            className="text-xs active:scale-[0.98] transition-transform"
           >
             Try Again
           </Button>

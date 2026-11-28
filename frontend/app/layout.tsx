@@ -1,27 +1,15 @@
 import type { Metadata } from "next";
-import { Hanken_Grotesk, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-const hankenGrotesk = Hanken_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-  fallback: ["Noto Sans Devanagari", "sans-serif"],
-});
-
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-serif",
-  display: "swap",
-  fallback: ["Noto Serif Devanagari", "serif"],
-});
-
 export const metadata: Metadata = {
-  title: "SignalForge — Evidence-Driven Outreach Platform",
+  title: "SignalForge AI — Outreach, with proof.",
   description:
-    "Evidence-backed business discovery, website performance audits, and approved WhatsApp outreach automation.",
+    "Evidence-backed business discovery, website performance audits, and human-approved WhatsApp outreach automation.",
+  icons: {
+    icon: "/brand-mark.svg",
+  },
 };
 
 export default function RootLayout({
@@ -33,13 +21,21 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${hankenGrotesk.variable} ${sourceSerif.variable} font-sans h-full antialiased`}
+      className="h-full antialiased scroll-smooth"
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-h-full flex flex-col bg-background text-foreground transition-colors duration-150">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          enableSystem
+          defaultTheme="light"
+          enableSystem={false}
           disableTransitionOnChange
         >
           <TooltipProvider>

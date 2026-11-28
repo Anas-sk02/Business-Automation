@@ -192,7 +192,7 @@ export default function CampaignsPage() {
         </div>
       ) : (
         /* Campaigns Table per UI-UX.md Section 5.5 and 6.3 */
-        <div className="rounded-md border border-border bg-card overflow-hidden">
+        <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px] border-collapse">
               <thead>

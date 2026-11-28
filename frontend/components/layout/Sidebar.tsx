@@ -10,6 +10,7 @@ import {
   BarChart3,
   MessageSquareQuote,
   Settings,
+  Sparkles,
 } from "lucide-react";
 
 interface NavItem {
@@ -19,7 +20,7 @@ interface NavItem {
 }
 
 const mainNavItems: NavItem[] = [
-  { label: "Today", href: "/", icon: CalendarCheck2 },
+  { label: "Today", href: "/today", icon: CalendarCheck2 },
   { label: "Campaigns", href: "/campaigns", icon: Target },
   { label: "Pipeline", href: "/pipeline", icon: Columns3 },
   { label: "Tasks", href: "/tasks", icon: CheckSquare },
@@ -40,8 +41,8 @@ export function Sidebar({ isCollapsed = false, onNavigate }: SidebarProps) {
   const pathname = usePathname();
 
   const isItemActive = (href: string) => {
-    if (href === "/") {
-      return pathname === "/";
+    if (href === "/today") {
+      return pathname === "/today";
     }
     return pathname.startsWith(href);
   };
@@ -58,12 +59,12 @@ export function Sidebar({ isCollapsed = false, onNavigate }: SidebarProps) {
           <Link
             href="/"
             onClick={onNavigate}
-            className="flex items-center gap-2 text-foreground font-semibold tracking-tight text-base"
+            className="flex items-center gap-2.5 text-foreground font-semibold tracking-tight text-base group"
           >
-            <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center text-primary-foreground font-bold text-xs">
-              S
+            <div className="w-7 h-7 rounded-[8px] bg-gradient-to-br from-[#1ac77e] to-[#087753] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform shrink-0">
+              <Sparkles className="w-3.5 h-3.5" />
             </div>
-            {!isCollapsed && <span>SignalForge</span>}
+            {!isCollapsed && <span className="font-head font-bold text-[15px] tracking-tight">SignalForge</span>}
           </Link>
         </div>
 

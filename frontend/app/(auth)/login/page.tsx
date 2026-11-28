@@ -7,19 +7,21 @@ import { createClient } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, Sparkles } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   // Enforce safe relative redirect: must start with single '/' and not '//' or '/\'
-  const rawRedirect = searchParams.get("redirectedFrom") || "/";
+  const rawRedirect = searchParams.get("redirectedFrom");
   const isSafeRelative =
+    rawRedirect &&
     rawRedirect.startsWith("/") &&
     !rawRedirect.startsWith("//") &&
     !rawRedirect.startsWith("/\\");
-  const redirectedFrom = isSafeRelative ? rawRedirect : "/";
+  // Default to "/today" (dashboard) so successful login always opens the user work queue
+  const targetRedirect = isSafeRelative && rawRedirect !== "/" ? rawRedirect : "/today";
 
   // Handle errors passed via search parameters (e.g. from /auth/callback)
   const callbackError = searchParams.get("error");
@@ -75,7 +77,7 @@ function LoginForm() {
         return;
       }
 
-      router.push(redirectedFrom);
+      router.push(targetRedirect);
       router.refresh();
     } catch {
       setErrorMsg("An unexpected connection error occurred. Please try again.");
@@ -85,26 +87,38 @@ function LoginForm() {
 
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-background">
-      <div className="w-full max-w-[400px] space-y-6">
+    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#f6faf7] text-[#10251a]">
+      <div className="w-full max-w-[420px] bg-white border border-[#e5ece7] rounded-2xl p-6 sm:p-8 shadow-[0_10px_30px_rgba(28,69,48,0.06)] space-y-6 text-[#10251a]">
+        <div className="flex items-center justify-between pb-2 border-b border-[#e5ece7]">
+          <Link href="/" className="flex items-center gap-2 font-extrabold text-base tracking-tight font-head">
+            <span className="w-7 h-7 rounded-[9px] bg-gradient-to-br from-[#1ac77e] to-[#087753] flex items-center justify-center text-white shadow-xs">
+              <Sparkles className="w-3.5 h-3.5" />
+            </span>
+            <span className="text-[#10251a]">SignalForge</span>
+          </Link>
+          <Link href="/" className="text-xs text-[#68786e] hover:text-[#10251a] transition-colors">
+            ← Back to site
+          </Link>
+        </div>
+
         <div className="space-y-1 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            SignalForge
+          <h1 className="text-2xl font-bold font-head tracking-tight text-[#10251a]">
+            Welcome back
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-[#68786e]">
             Sign in to your work queue
           </p>
         </div>
 
         {errorMsg && (
-          <div className="p-3 text-sm rounded-md bg-problem-soft text-problem border border-problem/30">
+          <div className="p-3 text-sm rounded-md bg-[#fff0ed] text-[#e02424] border border-[#e02424]/30">
             {errorMsg}
           </div>
         )}
 
         <form onSubmit={handleEmailLogin} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="email">Email address</Label>
+            <Label htmlFor="email" className="text-[#10251a]">Email address</Label>
             <Input
               id="email"
               type="email"
@@ -114,15 +128,16 @@ function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               disabled={isLoading}
+              className="bg-white border-[#dce6df] text-[#10251a] placeholder:text-[#8ea598] focus-visible:ring-[#0e9f6e]"
             />
           </div>
 
           <div className="space-y-1.5">
             <div className="flex justify-between items-center">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password" className="text-[#10251a]">Password</Label>
               <Link
                 href="/forgot-password"
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                className="text-xs text-[#68786e] hover:text-[#10251a] transition-colors"
               >
                 Forgot password?
               </Link>
@@ -137,12 +152,12 @@ function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
-                className="pr-10"
+                className="pr-10 bg-white border-[#dce6df] text-[#10251a] placeholder:text-[#8ea598] focus-visible:ring-[#0e9f6e]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#68786e] hover:text-[#10251a] transition-colors"
                 tabIndex={-1}
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
@@ -157,7 +172,7 @@ function LoginForm() {
 
           <Button
             type="submit"
-            className="w-full"
+            className="w-full bg-[#0e9f6e] hover:bg-[#087753] text-white font-semibold transition-colors"
             disabled={isLoading}
           >
             {isLoading ? (
@@ -171,11 +186,11 @@ function LoginForm() {
           </Button>
         </form>
 
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-sm text-[#68786e]">
           Don&apos;t have an account?{" "}
           <Link
             href="/signup"
-            className="text-primary hover:underline font-medium"
+            className="text-[#0e9f6e] hover:underline font-semibold"
           >
             Create account
           </Link>

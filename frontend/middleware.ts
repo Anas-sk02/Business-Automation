@@ -4,8 +4,9 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Next.js Edge Middleware:
  * 1. Refreshes the user's Supabase session cookie on every incoming request.
- * 2. Enforces route protection: unauthenticated requests to protected pages are redirected to /login.
- * 3. Prevents authenticated users from accessing /login or /signup.
+ * 2. Public pages: / (Landing Page), /landing, /login, /signup, /auth/callback.
+ * 3. Enforces route protection: unauthenticated requests to protected dashboard routes are redirected to /login.
+ * 4. Prevents authenticated users from accessing /login or /signup (redirects to /today).
  */
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
@@ -48,33 +49,31 @@ export async function middleware(request: NextRequest) {
       user = data.user;
     }
   } catch {
-    // Treat as unauthenticated if session retrieval fails
     user = null;
   }
 
   const pathname = request.nextUrl.pathname;
   const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/signup");
   const isAuthCallback = pathname.startsWith("/auth/callback");
+  const isLandingPage = pathname === "/" || pathname === "/landing";
 
   // Allow auth callbacks without redirection
   if (isAuthCallback) {
     return response;
   }
 
-  // Unauthenticated users trying to access protected pages -> /login
-  if (!user && !isAuthPage) {
+  // Unauthenticated users trying to access protected dashboard pages -> /login
+  if (!user && !isAuthPage && !isLandingPage) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
-    if (pathname !== "/") {
-      redirectUrl.searchParams.set("redirectedFrom", pathname);
-    }
+    redirectUrl.searchParams.set("redirectedFrom", pathname);
     return NextResponse.redirect(redirectUrl);
   }
 
-  // Authenticated users trying to access login/signup -> /
+  // Authenticated users trying to access login/signup -> /today
   if (user && isAuthPage) {
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/";
+    redirectUrl.pathname = "/today";
     return NextResponse.redirect(redirectUrl);
   }
 

@@ -84,7 +84,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
 
   // Determine dynamic title from pathname
   const getPageTitle = (path: string): string => {
-    if (path === "/") return "Today";
+    if (path === "/today" || path === "/") return "Today";
     if (path.startsWith("/campaigns/new")) return "New campaign";
     if (path.startsWith("/campaigns")) return "Campaigns";
     if (path.startsWith("/pipeline")) return "Pipeline";
@@ -200,8 +200,30 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
         </h1>
       </div>
 
-      {/* Right: Notifications popover + User dropdown menu */}
-      <div className="flex items-center gap-2">
+      {/* Right: Notifications popover + Status pills + Theme toggle + User dropdown menu */}
+      <div className="flex items-center gap-2 sm:gap-2.5">
+        {/* WAHA Status Pill */}
+        <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-card text-[10px] font-bold text-good shadow-xs">
+          <span className="w-1.5 h-1.5 rounded-full bg-good animate-pulse" />
+          WAHA Active
+        </span>
+
+        {/* Daily Quota Pill */}
+        <span className="hidden sm:inline-flex text-[10px] text-muted-foreground bg-secondary/80 border border-border/40 rounded-full px-2.5 py-1">
+          Today <b className="text-primary ml-1 font-semibold">18 / 50</b>
+        </span>
+
+        {/* Theme Toggle Button (Light / Soft Dark) */}
+        <button
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          className="relative inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+          aria-label="Toggle theme"
+        >
+          <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-amber-500" />
+          <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 text-emerald-400" />
+        </button>
+
         {/* Notification Bell */}
         <DropdownMenu
           open={isNotificationsOpen}
@@ -327,42 +349,6 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
               <Settings className="h-3.5 w-3.5" />
               Settings & profile
             </DropdownMenuItem>
-
-            <DropdownMenuSeparator />
-
-            {/* Theme Switcher per UI-UX.md Section 4 */}
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-[11px] text-muted-foreground uppercase tracking-wider py-1 font-medium">
-                Theme
-              </DropdownMenuLabel>
-              <DropdownMenuItem
-                onClick={() => setTheme("light")}
-                className={`text-xs flex items-center gap-2 cursor-pointer ${
-                  theme === "light" ? "text-primary font-medium" : ""
-                }`}
-              >
-                <Sun className="h-3.5 w-3.5" />
-                Light
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setTheme("dark")}
-                className={`text-xs flex items-center gap-2 cursor-pointer ${
-                  theme === "dark" ? "text-primary font-medium" : ""
-                }`}
-              >
-                <Moon className="h-3.5 w-3.5" />
-                Dark
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => setTheme("system")}
-                className={`text-xs flex items-center gap-2 cursor-pointer ${
-                  theme === "system" ? "text-primary font-medium" : ""
-                }`}
-              >
-                <Laptop className="h-3.5 w-3.5" />
-                System
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
 
             <DropdownMenuSeparator />
 
