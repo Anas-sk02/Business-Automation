@@ -74,7 +74,7 @@ export function CostBreakdown({ costs }: CostBreakdownProps) {
       <CardContent className="space-y-6">
         {/* Unit Economics Highlight Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-3.5 rounded-md bg-muted/30 border border-border/60">
+          <div className="p-3.5 rounded-md bg-muted/45 border border-border">
             <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
               <span>Total Expenditure</span>
               <Coins className="w-4 h-4 text-primary" />
@@ -87,7 +87,7 @@ export function CostBreakdown({ costs }: CostBreakdownProps) {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-md bg-muted/30 border border-border/60">
+          <div className="p-3.5 rounded-md bg-muted/45 border border-border">
             <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
               <span>Cost per Qualified Lead</span>
               <Target className="w-4 h-4 text-good" />
@@ -100,7 +100,7 @@ export function CostBreakdown({ costs }: CostBreakdownProps) {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-md bg-muted/30 border border-border/60">
+          <div className="p-3.5 rounded-md bg-muted/45 border border-border">
             <div className="flex items-center justify-between text-muted-foreground text-xs font-medium">
               <span>Cost per Won Deal</span>
               <Trophy className="w-4 h-4 text-good" />
@@ -117,8 +117,8 @@ export function CostBreakdown({ costs }: CostBreakdownProps) {
         {/* Cost Table by Service per UI-UX.md §6.11 */}
         <div className="border border-border rounded-md overflow-hidden">
           <table className="w-full text-left text-xs">
-            <thead className="bg-muted/50 border-b border-border">
-              <tr className="text-muted-foreground font-medium">
+            <thead className="bg-muted/70 border-b border-border">
+              <tr className="text-foreground/80 font-semibold">
                 <th className="py-2.5 px-4">Service</th>
                 <th className="py-2.5 px-4 text-right">API Calls / Operations</th>
                 <th className="py-2.5 px-4 text-right">Spend (₹ INR)</th>

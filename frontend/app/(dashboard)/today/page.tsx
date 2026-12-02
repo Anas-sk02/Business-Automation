@@ -71,13 +71,13 @@ function getStatusBadge(status: CampaignStatus) {
 function getTaskTypeChip(taskType: string) {
   switch (taskType) {
     case "review_reply":
-      return { label: "Replied", style: "border-primary/30 text-primary bg-secondary" };
+      return { label: "Replied", style: "border-primary/35 text-secondary-foreground bg-secondary" };
     case "approve_message":
-      return { label: "Draft", style: "border-blue-500/30 text-blue-600 dark:text-blue-400 bg-blue-500/10" };
+      return { label: "Draft", style: "border-blue-300 dark:border-blue-800/60 text-blue-800 dark:text-blue-400 bg-blue-100/90 dark:bg-blue-950/40" };
     case "callback":
-      return { label: "Callback", style: "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10" };
+      return { label: "Callback", style: "border-amber-300 dark:border-amber-800/60 text-amber-800 dark:text-amber-400 bg-amber-100/90 dark:bg-amber-950/40" };
     case "schedule_meeting":
-      return { label: "Meeting", style: "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10" };
+      return { label: "Meeting", style: "border-emerald-300 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-400 bg-emerald-100/90 dark:bg-emerald-950/40" };
     default:
       return { label: "Task", style: "border-border text-muted-foreground bg-muted" };
   }
@@ -373,7 +373,7 @@ export default function TodayPage() {
           <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-border bg-muted/30 text-muted-foreground h-9">
+                <tr className="border-b border-border bg-muted/70 text-foreground/80 font-semibold h-9">
                   <th className="px-4 py-2 font-medium">Campaign</th>
                   <th className="px-4 py-2 font-medium">Status</th>
                   <th className="px-4 py-2 font-medium text-right">Leads</th>

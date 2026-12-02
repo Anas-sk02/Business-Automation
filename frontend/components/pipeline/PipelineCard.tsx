@@ -55,9 +55,9 @@ export function PipelineCard({
 
   // Score tone per UI-UX.md §5.2
   const getScoreColor = (score: number) => {
-    if (score >= 80) return "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60";
-    if (score >= 60) return "text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60";
-    if (score >= 40) return "text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60";
+    if (score >= 80) return "text-emerald-800 dark:text-emerald-400 bg-emerald-100/90 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800/60";
+    if (score >= 60) return "text-blue-800 dark:text-blue-400 bg-blue-100/90 dark:bg-blue-950/50 border-blue-300 dark:border-blue-800/60";
+    if (score >= 40) return "text-amber-800 dark:text-amber-400 bg-amber-100/90 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800/60";
     return "text-muted-foreground bg-muted border-border";
   };
 
@@ -76,12 +76,12 @@ export function PipelineCard({
       draggable={!isOptedOut}
       onDragStart={handleDragStart}
       onDragEnd={() => setIsDragging(false)}
-      className={`group relative rounded-lg border bg-card p-3 shadow-xs transition-all duration-150 hover:shadow-md ${
+      className={`group relative rounded-lg border border-border bg-card p-3 shadow-xs transition-all duration-150 hover:shadow-md ${
         isDragging ? "opacity-50 ring-2 ring-primary" : ""
       } ${
         isOptedOut
-          ? "cursor-not-allowed opacity-75 border-destructive/30 bg-destructive/5"
-          : "cursor-grab active:cursor-grabbing hover:border-border/80"
+          ? "cursor-not-allowed opacity-75 border-destructive/40 bg-destructive/5"
+          : "cursor-grab active:cursor-grabbing hover:border-primary/40"
       }`}
     >
       {/* Header: Business Name & Move-To Menu */}
@@ -149,7 +149,7 @@ export function PipelineCard({
       </div>
 
       {/* Footer: Fit Score & Last Activity Date */}
-      <div className="mt-2.5 flex items-center justify-between border-t border-border/40 pt-2 text-xs">
+      <div className="mt-2.5 flex items-center justify-between border-t border-border/70 pt-2 text-xs">
         <div className="flex items-center gap-1.5">
           <Badge
             variant="outline"

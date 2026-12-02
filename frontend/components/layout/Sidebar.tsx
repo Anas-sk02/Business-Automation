@@ -49,7 +49,7 @@ export function Sidebar({ isCollapsed = false, onNavigate }: SidebarProps) {
 
   return (
     <aside
-      className={`h-full bg-card border-r border-border flex flex-col justify-between transition-all duration-200 select-none ${
+      className={`h-full bg-sidebar border-r border-sidebar-border flex flex-col justify-between transition-all duration-200 select-none ${
         isCollapsed ? "w-16" : "w-56"
       }`}
     >
@@ -79,10 +79,10 @@ export function Sidebar({ isCollapsed = false, onNavigate }: SidebarProps) {
                 href={item.href}
                 onClick={onNavigate}
                 title={isCollapsed ? item.label : undefined}
-                className={`flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors ${
+                className={`flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors ${
                   active
-                    ? "bg-secondary text-primary font-medium"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                    ? "bg-secondary text-secondary-foreground font-semibold border border-primary/15 shadow-2xs"
+                    : "text-foreground/75 font-medium hover:bg-muted/75 hover:text-foreground"
                 } ${isCollapsed ? "justify-center px-0" : ""}`}
               >
                 <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -94,7 +94,7 @@ export function Sidebar({ isCollapsed = false, onNavigate }: SidebarProps) {
       </div>
 
       {/* Secondary Navigation (Templates & Settings) */}
-      <div className="p-2 border-t border-border space-y-1">
+      <div className="p-2 border-t border-sidebar-border space-y-1">
         {secondaryNavItems.map((item) => {
           const Icon = item.icon;
           const active = isItemActive(item.href);
@@ -104,10 +104,10 @@ export function Sidebar({ isCollapsed = false, onNavigate }: SidebarProps) {
               href={item.href}
               onClick={onNavigate}
               title={isCollapsed ? item.label : undefined}
-              className={`flex items-center gap-3 px-3 py-2 text-sm rounded-md transition-colors ${
+              className={`flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors ${
                 active
-                  ? "bg-secondary text-primary font-medium"
-                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                  ? "bg-secondary text-secondary-foreground font-semibold border border-primary/15 shadow-2xs"
+                  : "text-foreground/75 font-medium hover:bg-muted/75 hover:text-foreground"
               } ${isCollapsed ? "justify-center px-0" : ""}`}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" />

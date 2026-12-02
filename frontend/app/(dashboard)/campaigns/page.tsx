@@ -196,7 +196,7 @@ export default function CampaignsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[13px] border-collapse">
               <thead>
-                <tr className="border-b border-border bg-muted/40 text-muted-foreground font-medium h-10 select-none">
+                <tr className="border-b border-border bg-muted/70 text-foreground/80 font-semibold h-10 select-none">
                   <th className="px-4 py-2 font-medium">Name</th>
                   <th className="px-4 py-2 font-medium">Industry</th>
                   <th className="px-4 py-2 font-medium">Location</th>

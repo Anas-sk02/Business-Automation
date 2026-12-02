@@ -76,7 +76,7 @@ export function OutreachMetrics({ messaging }: OutreachMetricsProps) {
             return (
               <div
                 key={stat.label}
-                className="p-3 rounded-md bg-muted/30 border border-border/60 flex flex-col justify-between"
+                className="p-3 rounded-md bg-muted/45 border border-border flex flex-col justify-between"
               >
                 <div className="flex items-center justify-between text-muted-foreground">
                   <span className="text-[11px] font-medium">{stat.label}</span>

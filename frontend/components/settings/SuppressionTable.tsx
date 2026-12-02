@@ -238,8 +238,8 @@ export function SuppressionTable() {
             ) : (
               <div className="border border-border rounded-md overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/50 border-b border-border">
-                    <tr className="text-muted-foreground font-medium">
+                  <thead className="bg-muted/70 border-b border-border">
+                    <tr className="text-foreground/80 font-semibold">
                       <th className="py-2.5 px-4">Suppressed Phone</th>
                       <th className="py-2.5 px-4">Business</th>
                       <th className="py-2.5 px-4">Originating Campaign</th>

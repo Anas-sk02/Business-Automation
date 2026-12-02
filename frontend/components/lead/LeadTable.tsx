@@ -472,7 +472,7 @@ export function LeadTable({
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by business name..."
-            className="h-8 pl-8 text-xs bg-background"
+            className="h-8 pl-8 text-xs bg-card"
           />
           {searchInput && (
             <button
@@ -495,7 +495,7 @@ export function LeadTable({
               setPage(1);
             }}
             aria-label="Filter by stage"
-            className="h-8 rounded-md border border-input bg-background px-2.5 py-1 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <option value="all">All stages</option>
             {CANONICAL_STAGES.map((s) => (
@@ -513,7 +513,7 @@ export function LeadTable({
               setPage(1);
             }}
             aria-label="Filter by website status"
-            className="h-8 rounded-md border border-input bg-background px-2.5 py-1 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <option value="all">Website: All</option>
             <option value="has_website">Has website</option>
@@ -528,7 +528,7 @@ export function LeadTable({
               setPage(1);
             }}
             aria-label="Filter by phone status"
-            className="h-8 rounded-md border border-input bg-background px-2.5 py-1 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <option value="all">Phone: All</option>
             <option value="has_phone">Has phone</option>
@@ -543,7 +543,7 @@ export function LeadTable({
               setPage(1);
             }}
             aria-label="Filter by fit score"
-            className="h-8 rounded-md border border-input bg-background px-2.5 py-1 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             <option value="all">Score: All</option>
             <option value="qualified">Qualified (60+)</option>
@@ -584,9 +584,9 @@ export function LeadTable({
       )}
 
       {/* Leads Table Container */}
-      <div className="rounded-md border border-border bg-card overflow-hidden">
+      <div className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
         <Table className="w-full text-xs">
-          <TableHeader className="bg-muted/40 sticky top-0 border-b border-border">
+          <TableHeader className="bg-muted/70 sticky top-0 border-b border-border">
             <TableRow className="hover:bg-transparent">
               {/* Business Name Column */}
               <TableHead className="w-[34%] font-medium text-foreground text-left py-2.5">

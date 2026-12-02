@@ -64,16 +64,16 @@ export function PipelineColumn({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`flex flex-col h-full rounded-xl border transition-all duration-150 min-w-[280px] max-w-[320px] w-full shrink-0 ${
-        isClosedRail ? "bg-muted/60 border-border/70" : "bg-muted/30 border-border/60"
+      className={`flex flex-col h-full rounded-xl border transition-all duration-150 min-w-[280px] max-w-[320px] w-full shrink-0 shadow-2xs ${
+        isClosedRail ? "bg-muted/85 border-border" : "bg-muted/65 border-border"
       } ${
         isOver && isAllowedManualDrop
-          ? "border-primary/80 ring-2 ring-primary/20 bg-primary/5"
+          ? "border-primary ring-2 ring-primary/20 bg-primary/5"
           : ""
       }`}
     >
       {/* Column Header */}
-      <div className="flex items-center justify-between px-3.5 py-3 border-b border-border/50 bg-card/60 rounded-t-xl">
+      <div className="flex items-center justify-between px-3.5 py-3 border-b border-border bg-card rounded-t-xl">
         <div className="flex items-center gap-2">
           <span className="font-semibold text-xs tracking-tight text-foreground uppercase">
             {title}
@@ -111,7 +111,7 @@ export function PipelineColumn({
       {/* Cards List / Drop Zone */}
       <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5 min-h-[160px]">
         {leads.length === 0 ? (
-          <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border/60 text-xs text-muted-foreground select-none">
+          <div className="flex h-32 items-center justify-center rounded-lg border border-dashed border-border bg-card/60 text-xs font-medium text-muted-foreground select-none">
             No leads here.
           </div>
         ) : (

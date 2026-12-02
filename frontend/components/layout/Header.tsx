@@ -203,24 +203,24 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
       {/* Right: Notifications popover + Status pills + Theme toggle + User dropdown menu */}
       <div className="flex items-center gap-2 sm:gap-2.5">
         {/* WAHA Status Pill */}
-        <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-card text-[10px] font-bold text-good shadow-xs">
+        <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-surface text-[10px] font-bold text-good shadow-2xs">
           <span className="w-1.5 h-1.5 rounded-full bg-good animate-pulse" />
           WAHA Active
         </span>
 
         {/* Daily Quota Pill */}
-        <span className="hidden sm:inline-flex text-[10px] text-muted-foreground bg-secondary/80 border border-border/40 rounded-full px-2.5 py-1">
-          Today <b className="text-primary ml-1 font-semibold">18 / 50</b>
+        <span className="hidden sm:inline-flex text-[10px] text-muted-foreground bg-secondary border border-primary/15 rounded-full px-2.5 py-1 font-medium">
+          Today <b className="text-secondary-foreground ml-1 font-bold">18 / 50</b>
         </span>
 
         {/* Theme Toggle Button (Light / Soft Dark) */}
         <button
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="relative inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          className="relative inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
           aria-label="Toggle theme"
         >
-          <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-amber-500" />
+          <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-amber-600" />
           <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 text-emerald-400" />
         </button>
 
