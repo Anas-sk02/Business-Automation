@@ -17,4 +17,18 @@ test.describe("Phase 7 Regression Suite", () => {
     );
     expect(hydrationErrors, `Hydration mismatch detected: ${hydrationErrors.join(" | ")}`).toEqual([]);
   });
+
+  test("[S1-03] Campaign detail Progress Strip shows real Analysis/Audit/Drafts counts instead of hardcoded 0", async ({ page }) => {
+    await signInAsTestUser(page);
+    await page.goto("/campaigns", { waitUntil: "networkidle" });
+    await page.locator("tbody tr", { hasText: "Clinics in Nagpur" }).click();
+    await page.waitForURL(/\/campaigns\/[^/]+$/);
+    await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 12_000 }).catch(() => {});
+    await page.waitForTimeout(500);
+
+    const strip = page.locator("main section").first();
+    await expect(strip).toContainText("20 leads found");
+    // Clinics in Nagpur has scored leads (fit_score 85 / 75), so Analysis must show >0 scored
+    await expect(strip).toContainText(/[1-9]\d* scored/);
+  });
 });

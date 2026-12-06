@@ -1,10 +1,20 @@
 "use client";
 
-import { useEffect, useState, use, Suspense } from "react";
+import { useEffect, useState, use, Suspense, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import type { Campaign, ResponseEnvelope, CampaignStatus, StartDiscoveryResponse, DiscoveryStatus } from "@/types";
+import type {
+  Campaign,
+  ResponseEnvelope,
+  PaginatedEnvelope,
+  CampaignStatus,
+  StartDiscoveryResponse,
+  DiscoveryStatus,
+  Lead,
+  CampaignAnalyticsResponse,
+  TaskListResponse,
+} from "@/types";
 import { DiscoveryProgress } from "@/components/campaign/DiscoveryProgress";
 import { LeadTable } from "@/components/lead/LeadTable";
 import { Button } from "@/components/ui/button";
@@ -109,6 +119,56 @@ function CampaignDetailContent({
   const [confirmNameInput, setConfirmNameInput] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [tableRefreshKey, setTableRefreshKey] = useState(0);
+  const [progressStats, setProgressStats] = useState({
+    auditedCount: 0,
+    scoredCount: 0,
+    draftsGeneratedCount: 0,
+    pendingApprovalCount: 0,
+  });
+
+  const loadProgressStats = useCallback(async () => {
+    const [analyticsRes, leadsRes, tasksRes] = await Promise.allSettled([
+      api.get<ResponseEnvelope<CampaignAnalyticsResponse>>(`/api/analytics/campaign/${campaignId}`),
+      api.get<PaginatedEnvelope<Lead>>(`/api/campaigns/${campaignId}/leads`, { page: 1, page_size: 100 }),
+      api.get<ResponseEnvelope<TaskListResponse>>("/api/tasks"),
+    ]);
+
+    const auditedCount =
+      analyticsRes.status === "fulfilled"
+        ? analyticsRes.value.data?.kpis?.total_audited ?? 0
+        : 0;
+    const sentCount =
+      analyticsRes.status === "fulfilled"
+        ? analyticsRes.value.data?.kpis?.total_messages_sent ?? 0
+        : 0;
+    const qualifiedMin =
+      analyticsRes.status === "fulfilled"
+        ? analyticsRes.value.data?.kpis?.total_qualified ?? 0
+        : 0;
+
+    const scoredFromLeads =
+      leadsRes.status === "fulfilled"
+        ? (leadsRes.value.data || []).filter((l) => l.fit_score != null).length
+        : 0;
+    const scoredCount = Math.max(scoredFromLeads, qualifiedMin);
+
+    const pendingApprovalCount =
+      tasksRes.status === "fulfilled"
+        ? (tasksRes.value.data?.tasks || []).filter(
+            (t) =>
+              t.campaign_id === campaignId &&
+              t.task_type === "approve_message" &&
+              t.status !== "completed"
+          ).length
+        : 0;
+
+    setProgressStats({
+      auditedCount,
+      scoredCount,
+      draftsGeneratedCount: sentCount + pendingApprovalCount,
+      pendingApprovalCount,
+    });
+  }, [campaignId]);
 
   const handleRetry = () => {
     setIsLoading(true);
@@ -117,6 +177,7 @@ function CampaignDetailContent({
     api.get<ResponseEnvelope<Campaign>>(`/api/campaigns/${campaignId}`)
       .then((response) => {
         setCampaign(response.data);
+        loadProgressStats();
       })
       .catch(() => {
         setLoadError("Failed to load campaign. Record not found or unowned.");
@@ -133,6 +194,7 @@ function CampaignDetailContent({
         if (!ignore) {
           setCampaign(response.data);
           setIsLoading(false);
+          loadProgressStats();
         }
       })
       .catch(() => {
@@ -144,7 +206,7 @@ function CampaignDetailContent({
     return () => {
       ignore = true;
     };
-  }, [campaignId]);
+  }, [campaignId, loadProgressStats]);
 
   const handlePauseResume = async () => {
     if (!campaign) return;
@@ -543,7 +605,7 @@ function CampaignDetailContent({
               Audit
             </span>
             <div className="text-sm font-semibold text-foreground tabular-nums">
-              0 of {campaign.total_leads_found}
+              {progressStats.auditedCount} of {campaign.total_leads_found}
             </div>
             <div className="text-[11px] text-muted-foreground">
               Playwright & Lighthouse
@@ -555,7 +617,7 @@ function CampaignDetailContent({
               Analysis
             </span>
             <div className="text-sm font-semibold text-foreground tabular-nums">
-              0 scored
+              {progressStats.scoredCount} scored
             </div>
             <div className="text-[11px] text-muted-foreground">
               Rule-based fit calculation
@@ -567,10 +629,12 @@ function CampaignDetailContent({
               Drafts
             </span>
             <div className="text-sm font-semibold text-foreground tabular-nums">
-              0 generated
+              {progressStats.draftsGeneratedCount} generated
             </div>
             <div className="text-[11px] text-muted-foreground">
-              Pending human approval
+              {progressStats.pendingApprovalCount > 0
+                ? `${progressStats.pendingApprovalCount} pending human approval`
+                : "Pending human approval"}
             </div>
           </div>
         </div>
