@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { createClient } from "@/lib/supabase";
@@ -78,6 +78,11 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
   const { setTheme, theme } = useTheme();
   const supabase = createClient();
 
+  const isHydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -217,7 +222,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
         <button
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           className="relative inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+          title={isHydrated ? `Switch to ${theme === "dark" ? "light" : "dark"} mode` : "Toggle theme"}
           aria-label="Toggle theme"
         >
           <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0 text-amber-600" />
