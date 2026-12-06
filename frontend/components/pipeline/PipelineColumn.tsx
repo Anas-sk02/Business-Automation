@@ -90,8 +90,11 @@ export function PipelineColumn({
         {!isAllowedManualDrop ? (
           <TooltipProvider delay={200}>
             <Tooltip>
-              <TooltipTrigger className="text-muted-foreground/70 hover:text-foreground cursor-help p-1 rounded-sm inline-flex items-center">
-                <Lock className="h-3.5 w-3.5" />
+              <TooltipTrigger
+                aria-label="Automatic stage (locked for manual drag-and-drop)"
+                className="text-muted-foreground/70 hover:text-foreground cursor-help p-1.5 rounded-sm inline-flex items-center"
+              >
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs max-w-xs">
                 Moves automatically when a message is sent.

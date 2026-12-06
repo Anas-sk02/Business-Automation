@@ -188,8 +188,9 @@ export function ProfileSettings() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Email (Read-only) */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Account email</Label>
+              <Label htmlFor="account_email" className="text-xs font-medium text-muted-foreground">Account email</Label>
               <Input
+                id="account_email"
                 type="email"
                 value={profile?.email || ""}
                 disabled

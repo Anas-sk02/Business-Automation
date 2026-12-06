@@ -24,7 +24,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex border-b border-border">
+      <div className="flex border-b border-border" role="tablist" aria-label="Settings sections">
         <button
           onClick={() => setActiveTab("profile")}
           className={`flex items-center gap-2 pb-3 px-1 text-sm font-medium border-b-2 transition-colors ${

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { attachRuntimeMonitors, signInAsTestUser } from "./helpers.mjs";
 
 test.describe("Phase 7 Regression Suite", () => {
@@ -52,5 +53,18 @@ test.describe("Phase 7 Regression Suite", () => {
     await expect(page.locator("text=Website: Not listed")).toBeVisible();
     await expect(page.locator("main button:has-text('Start audit')")).toBeDisabled();
     await expect(page.locator("main").getByText(/No website URL to audit/i)).toBeVisible();
+  });
+
+  test("[S2-01][S2-02][S2-03] Settings and Pipeline have zero critical axe-core accessibility violations", async ({ page }) => {
+    await signInAsTestUser(page);
+    await page.goto("/settings", { waitUntil: "networkidle" });
+    const settingsAxe = await new AxeBuilder({ page }).analyze();
+    const settingsCrit = settingsAxe.violations.filter((v) => v.impact === "critical");
+    expect(settingsCrit.map((v) => v.id), "Critical a11y on /settings").toEqual([]);
+
+    await page.goto("/pipeline", { waitUntil: "networkidle" });
+    const pipeAxe = await new AxeBuilder({ page }).analyze();
+    const pipeCrit = pipeAxe.violations.filter((v) => v.impact === "critical");
+    expect(pipeCrit.map((v) => v.id), "Critical a11y on /pipeline").toEqual([]);
   });
 });
