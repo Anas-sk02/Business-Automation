@@ -45,4 +45,12 @@ test.describe("Phase 7 Regression Suite", () => {
     await expect(page.locator("main").getByText(/Failed to load/i)).toBeVisible();
     await expect(page.locator("main button:has-text('Retry')")).toBeVisible();
   });
+
+  test("[S1-08] Start audit button is disabled with visible reason when lead has no website", async ({ page }) => {
+    await signInAsTestUser(page);
+    await page.goto("/leads/c0021c26-432f-426b-9623-9b6a52498157", { waitUntil: "networkidle" });
+    await expect(page.locator("text=Website: Not listed")).toBeVisible();
+    await expect(page.locator("main button:has-text('Start audit')")).toBeDisabled();
+    await expect(page.locator("main").getByText(/No website URL to audit/i)).toBeVisible();
+  });
 });

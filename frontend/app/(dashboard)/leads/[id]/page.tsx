@@ -718,10 +718,11 @@ function LeadDetailContent({
         </div>
 
         {/* Header Action Button */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
           <Button
             variant="default"
-            disabled={isAuditing || auditStatus === "running"}
+            disabled={isAuditing || auditStatus === "running" || !safeWebsiteUrl}
+            title={!safeWebsiteUrl ? "No website URL to audit" : undefined}
             onClick={handleStartAudit}
             className="shrink-0"
           >
@@ -742,6 +743,11 @@ function LeadDetailContent({
               </>
             )}
           </Button>
+          {!safeWebsiteUrl && (
+            <span className="text-xs text-muted-foreground">
+              No website URL to audit
+            </span>
+          )}
         </div>
       </div>
 
