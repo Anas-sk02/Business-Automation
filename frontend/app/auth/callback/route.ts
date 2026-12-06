@@ -8,13 +8,13 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
-  const rawNext = requestUrl.searchParams.get("next") ?? "/";
+  const rawNext = requestUrl.searchParams.get("next") ?? "/today";
   // Enforce safe relative redirect: must start with single '/' and not '//' or '/\'
   const isSafeRelative =
     rawNext.startsWith("/") &&
     !rawNext.startsWith("//") &&
     !rawNext.startsWith("/\\");
-  const next = isSafeRelative ? rawNext : "/";
+  const next = isSafeRelative ? rawNext : "/today";
 
   if (code) {
     const cookieStore = await cookies();
