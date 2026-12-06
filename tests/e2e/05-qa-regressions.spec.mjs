@@ -31,4 +31,18 @@ test.describe("Phase 7 Regression Suite", () => {
     // Clinics in Nagpur has scored leads (fit_score 85 / 75), so Analysis must show >0 scored
     await expect(strip).toContainText(/[1-9]\d* scored/);
   });
+
+  test("[S1-06] Today page shows visible error state with Retry when backend fails", async ({ page }) => {
+    await signInAsTestUser(page);
+    await page.route("**/api/**", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "Internal server error" }),
+      })
+    );
+    await page.goto("/today", { waitUntil: "networkidle" });
+    await expect(page.locator("main").getByText(/Failed to load/i)).toBeVisible();
+    await expect(page.locator("main button:has-text('Retry')")).toBeVisible();
+  });
 });

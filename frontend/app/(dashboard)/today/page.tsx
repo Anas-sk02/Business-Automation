@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
@@ -13,7 +13,7 @@ import type {
   PipelineBoardResponse,
 } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Plus, ArrowRight, AlertCircle, ExternalLink } from "lucide-react";
+import { Plus, ArrowRight, AlertCircle, ExternalLink, RefreshCw } from "lucide-react";
 
 function getStatusBadge(status: CampaignStatus) {
   switch (status) {
@@ -90,38 +90,56 @@ export default function TodayPage() {
   const [pipelineData, setPipelineData] = useState<PipelineBoardResponse | null>(null);
   const [upcomingTasks, setUpcomingTasks] = useState<TaskResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const fetchTodayPayloads = () =>
+    Promise.allSettled([
+      api.get<PaginatedEnvelope<Campaign>>("/api/campaigns"),
+      api.get<{ data: TaskListResponse }>("/api/tasks"),
+      api.get<{ data: PipelineBoardResponse }>("/api/pipeline"),
+      api.get<{ data: TaskResponse[] }>("/api/tasks/upcoming?limit=10"),
+    ]);
+
+  const applyTodayResults = useCallback(
+    (results: Awaited<ReturnType<typeof fetchTodayPayloads>>) => {
+      const [campRes, tasksRes, pipeRes, upcomingRes] = results;
+      if (campRes.status === "fulfilled") setCampaigns(campRes.value.data || []);
+      if (tasksRes.status === "fulfilled") setTasksData(tasksRes.value.data);
+      if (pipeRes.status === "fulfilled") setPipelineData(pipeRes.value.data);
+      if (upcomingRes.status === "fulfilled") setUpcomingTasks(upcomingRes.value.data || []);
+      if (results.some((r) => r.status === "rejected")) {
+        setLoadError("Failed to load some workspace data. Please check backend connectivity and retry.");
+      }
+    },
+    []
+  );
+
+  const loadTodayData = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const results = await fetchTodayPayloads();
+      applyTodayResults(results);
+    } catch {
+      setLoadError("Failed to load workspace data. Please check backend connectivity and retry.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [applyTodayResults]);
 
   useEffect(() => {
-    async function loadTodayData() {
-      try {
-        // Parallel fetch for campaigns, tasks, and pipeline counts
-        const [campRes, tasksRes, pipeRes, upcomingRes] = await Promise.allSettled([
-          api.get<PaginatedEnvelope<Campaign>>("/api/campaigns"),
-          api.get<{ data: TaskListResponse }>("/api/tasks"),
-          api.get<{ data: PipelineBoardResponse }>("/api/pipeline"),
-          api.get<{ data: TaskResponse[] }>("/api/tasks/upcoming?limit=10"),
-        ]);
-
-        if (campRes.status === "fulfilled") {
-          setCampaigns(campRes.value.data || []);
-        }
-        if (tasksRes.status === "fulfilled") {
-          setTasksData(tasksRes.value.data);
-        }
-        if (pipeRes.status === "fulfilled") {
-          setPipelineData(pipeRes.value.data);
-        }
-        if (upcomingRes.status === "fulfilled") {
-          setUpcomingTasks(upcomingRes.value.data || []);
-        }
-      } catch {
-        // Handled silently with fallback empty state
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    loadTodayData();
-  }, []);
+    let ignore = false;
+    fetchTodayPayloads()
+      .then((results) => {
+        if (!ignore) applyTodayResults(results);
+      })
+      .finally(() => {
+        if (!ignore) setIsLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [applyTodayResults]);
 
   // Compute live 4 metrics per UI-UX.md Section 6.2
   const repliesWaitingCount = pipelineData?.stage_counts?.["replied"] || 0;
@@ -151,6 +169,27 @@ export default function TodayPage() {
           </Button>
         </Link>
       </div>
+
+      {loadError && (
+        <div
+          role="alert"
+          className="p-3.5 rounded-md bg-problem-soft border border-problem/30 text-problem flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={loadTodayData}
+            className="h-8 bg-card text-foreground shrink-0 self-start sm:self-auto"
+          >
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+            Retry
+          </Button>
+        </div>
+      )}
 
       {/* Four Work Queue Metrics in Single Line with Dividers per UI-UX.md Section 6.2 */}
       <div className="p-2 sm:py-3 sm:px-4 rounded-xl bg-card border border-border shadow-xs flex flex-wrap items-center gap-1 sm:gap-2 text-sm">
