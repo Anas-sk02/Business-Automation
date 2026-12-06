@@ -19,7 +19,6 @@ import {
   Menu,
   Sun,
   Moon,
-  Laptop,
   LogOut,
   Settings,
   AlertCircle,
@@ -115,7 +114,20 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
 
   // Poll notifications every 30 seconds when tab is visible
   useEffect(() => {
-    loadNotifications();
+    let ignore = false;
+    api
+      .get<ResponseEnvelope<NotificationListResponse>>("/api/notifications")
+      .then((res) => {
+        if (ignore) return;
+        const payload = res?.data || (res as unknown as NotificationListResponse);
+        if (payload) {
+          setNotifications(payload.notifications || []);
+          setUnreadCount(payload.unread_count || 0);
+        }
+      })
+      .catch(() => {
+        // Graceful fallback if offline or backend unauthenticated
+      });
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
@@ -132,6 +144,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
     }, 30000);
 
     return () => {
+      ignore = true;
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearInterval(interval);
     };

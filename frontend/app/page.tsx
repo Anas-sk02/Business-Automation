@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
 import {
   Sparkles,
   ArrowRight,
@@ -10,7 +9,6 @@ import {
   TrendingUp,
   MapPin,
   MessageCircle,
-  Menu,
 } from "lucide-react";
 
 const ASSET = {
@@ -213,7 +211,7 @@ export default function LandingPage() {
                 title: "Move the deal forward",
                 desc: "Track incoming replies, follow-ups, and won contracts across a streamlined 6-stage pipeline.",
               },
-            ].map((item, idx) => {
+            ].map((item) => {
               const Icon = item.icon;
               return (
                 <div

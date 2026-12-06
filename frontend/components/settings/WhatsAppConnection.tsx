@@ -104,8 +104,31 @@ export function WhatsAppConnection() {
 
   // Initial load
   useEffect(() => {
-    loadStatus();
-  }, [loadStatus]);
+    let ignore = false;
+    api
+      .get<ResponseEnvelope<WhatsAppSessionStatus>>("/api/whatsapp/session/status")
+      .then((res) => {
+        if (ignore) return;
+        const data = res?.data || (res as unknown as WhatsAppSessionStatus);
+        if (data) {
+          setSession(data);
+          if (data.connected) {
+            setQrCode(null);
+          }
+        }
+      })
+      .catch((err: unknown) => {
+        if (ignore) return;
+        const msg = err instanceof Error ? err.message : "Failed to load WhatsApp session status";
+        setError(msg);
+      })
+      .finally(() => {
+        if (!ignore) setIsLoading(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   // Polling when scanning QR code or starting
   useEffect(() => {
