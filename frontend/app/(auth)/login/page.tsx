@@ -172,7 +172,7 @@ function LoginForm() {
 
           <Button
             type="submit"
-            className="w-full bg-[#0e9f6e] hover:bg-[#087753] text-white font-semibold transition-colors"
+            className="w-full bg-[#087753] hover:bg-[#065c40] text-white font-semibold transition-colors"
             disabled={isLoading}
           >
             {isLoading ? (
@@ -186,11 +186,11 @@ function LoginForm() {
           </Button>
         </form>
 
-        <p className="text-center text-sm text-[#68786e]">
+        <p className="text-center text-sm text-[#52645a]">
           Don&apos;t have an account?{" "}
           <Link
             href="/signup"
-            className="text-[#0e9f6e] hover:underline font-semibold"
+            className="text-[#087753] hover:underline font-semibold"
           >
             Create account
           </Link>

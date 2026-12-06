@@ -147,7 +147,7 @@ export default function SignupPage() {
             >
               Resend email
             </Button>
-            <Link href="/login" className="block text-sm text-[#0e9f6e] hover:underline font-semibold">
+            <Link href="/login" className="block text-sm text-[#087753] hover:underline font-semibold">
               Return to sign in
             </Link>
           </div>
@@ -263,7 +263,7 @@ export default function SignupPage() {
 
           <Button
             type="submit"
-            className="w-full bg-[#0e9f6e] hover:bg-[#087753] text-white font-semibold transition-colors"
+            className="w-full bg-[#087753] hover:bg-[#065c40] text-white font-semibold transition-colors"
             disabled={isLoading || !hasMinLength || !hasNumber}
           >
             {isLoading ? (
@@ -277,11 +277,11 @@ export default function SignupPage() {
           </Button>
         </form>
 
-        <p className="text-center text-sm text-[#68786e]">
+        <p className="text-center text-sm text-[#52645a]">
           Already have an account?{" "}
           <Link
             href="/login"
-            className="text-[#0e9f6e] hover:underline font-semibold"
+            className="text-[#087753] hover:underline font-semibold"
           >
             Sign in
           </Link>

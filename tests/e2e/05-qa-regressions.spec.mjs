@@ -67,4 +67,31 @@ test.describe("Phase 7 Regression Suite", () => {
     const pipeCrit = pipeAxe.violations.filter((v) => v.impact === "critical");
     expect(pipeCrit.map((v) => v.id), "Critical a11y on /pipeline").toEqual([]);
   });
+
+  test("[S2-04] Core pages pass WCAG AA color-contrast in Light and Dark modes", async ({ page }) => {
+    test.setTimeout(120_000);
+    for (const pub of ["/", "/login", "/signup"]) {
+      await page.goto(pub, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("load");
+      const axe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+      expect(axe.violations, `Color contrast violations on ${pub}`).toEqual([]);
+    }
+
+    await signInAsTestUser(page);
+    for (const theme of ["light", "dark"]) {
+      await page.goto("/today", { waitUntil: "domcontentloaded" });
+      const isDark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
+      if ((theme === "dark" && !isDark) || (theme === "light" && isDark)) {
+        await page.click('button[aria-label="Toggle theme"]');
+        await page.waitForTimeout(200);
+      }
+      for (const route of ["/today", "/campaigns", "/pipeline", "/tasks", "/analytics", "/templates", "/settings"]) {
+        await page.goto(route, { waitUntil: "domcontentloaded" });
+        await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 10_000 }).catch(() => {});
+        await page.waitForTimeout(200);
+        const axe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+        expect(axe.violations, `Color contrast violations on ${route} (${theme})`).toEqual([]);
+      }
+    }
+  });
 });
