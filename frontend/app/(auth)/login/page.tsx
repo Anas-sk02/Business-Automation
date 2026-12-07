@@ -1,46 +1,54 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Loader2, Sparkles } from "lucide-react";
 
-function LoginForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  // Enforce safe relative redirect: must start with single '/' and not '//' or '/\'
-  const rawRedirect = searchParams.get("redirectedFrom");
+function resolveRedirectTarget(search: string): string {
+  const params = new URLSearchParams(search);
+  const rawRedirect = params.get("redirectedFrom");
   const isSafeRelative =
     rawRedirect &&
     rawRedirect.startsWith("/") &&
     !rawRedirect.startsWith("//") &&
     !rawRedirect.startsWith("/\\");
-  // Default to "/today" (dashboard) so successful login always opens the user work queue
-  const targetRedirect = isSafeRelative && rawRedirect !== "/" ? rawRedirect : "/today";
+  return isSafeRelative && rawRedirect !== "/" ? rawRedirect : "/today";
+}
 
-  // Handle errors passed via search parameters (e.g. from /auth/callback)
-  const callbackError = searchParams.get("error");
-  const initialError =
-    callbackError === "auth_callback_failed"
-      ? "Authentication link expired or invalid. Please sign in again."
-      : callbackError === "config_missing"
-      ? "Application configuration error. Please contact support."
-      : callbackError
-      ? "Authentication failed. Please sign in."
-      : null;
+function resolveCallbackError(search: string): string | null {
+  const callbackError = new URLSearchParams(search).get("error");
+  if (!callbackError) return null;
+  if (callbackError === "auth_callback_failed") {
+    return "Authentication link expired or invalid. Please sign in again.";
+  }
+  if (callbackError === "config_missing") {
+    return "Application configuration error. Please contact support.";
+  }
+  return "Authentication failed. Please sign in.";
+}
+
+export default function LoginPage() {
+  const router = useRouter();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(initialError);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
   const supabase = createClient();
+
+  useEffect(() => {
+    const msg = resolveCallbackError(window.location.search);
+    if (!msg) return;
+    const id = requestAnimationFrame(() => setErrorMsg(msg));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,6 +85,7 @@ function LoginForm() {
         return;
       }
 
+      const targetRedirect = resolveRedirectTarget(window.location.search);
       router.push(targetRedirect);
       router.refresh();
     } catch {
@@ -196,20 +205,6 @@ function LoginForm() {
         </p>
       </div>
     </main>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-background">
-          <Loader2 className="h-6 w-6 animate-spin text-primary" />
-        </div>
-      }
-    >
-      <LoginForm />
-    </Suspense>
   );
 }
 
