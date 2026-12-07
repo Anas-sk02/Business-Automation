@@ -280,7 +280,7 @@ export function PipelineBoard({
             <select
               value={selectedCampaignId || ""}
               onChange={(e) => onCampaignChange(e.target.value ? e.target.value : undefined)}
-              className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="h-10 sm:h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               aria-label="Filter pipeline by campaign"
             >
               <option value="">All Campaigns</option>
@@ -304,7 +304,7 @@ export function PipelineBoard({
             variant="outline"
             size="sm"
             onClick={() => setIsClosedRailOpen(!isClosedRailOpen)}
-            className={`text-xs gap-1.5 h-8 font-medium ${
+            className={`text-xs gap-1.5 h-10 sm:h-8 font-medium ${
               isClosedRailOpen ? "bg-muted" : ""
             }`}
           >

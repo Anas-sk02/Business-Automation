@@ -74,7 +74,7 @@ export default function TasksPage() {
             loadTasks();
           }}
           disabled={loading}
-          className="text-xs gap-1.5 h-8 font-medium"
+          className="text-xs gap-1.5 h-10 sm:h-8 font-medium"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh

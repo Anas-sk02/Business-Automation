@@ -173,7 +173,7 @@ export default function AnalyticsPage() {
           <select
             value={selectedCampaignId}
             onChange={(e) => setSelectedCampaignId(e.target.value)}
-            className="h-9 px-3 text-xs rounded-md border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="h-10 sm:h-9 px-3 text-xs rounded-md border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             aria-label="Filter by campaign"
           >
             <option value="all">All campaigns</option>
@@ -188,7 +188,7 @@ export default function AnalyticsPage() {
           <div className="flex items-center rounded-md border border-border bg-card p-0.5 text-xs">
             <button
               onClick={() => setDatePreset("all_time")}
-              className={`px-2.5 py-1 rounded-sm transition-colors ${
+              className={`min-h-10 sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-sm transition-colors ${
                 datePreset === "all_time"
                   ? "bg-primary text-primary-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
@@ -198,7 +198,7 @@ export default function AnalyticsPage() {
             </button>
             <button
               onClick={() => setDatePreset("last_30_days")}
-              className={`px-2.5 py-1 rounded-sm transition-colors ${
+              className={`min-h-10 sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-sm transition-colors ${
                 datePreset === "last_30_days"
                   ? "bg-primary text-primary-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
@@ -208,7 +208,7 @@ export default function AnalyticsPage() {
             </button>
             <button
               onClick={() => setDatePreset("last_7_days")}
-              className={`px-2.5 py-1 rounded-sm transition-colors ${
+              className={`min-h-10 sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-sm transition-colors ${
                 datePreset === "last_7_days"
                   ? "bg-primary text-primary-foreground font-medium"
                   : "text-muted-foreground hover:text-foreground"
@@ -335,7 +335,7 @@ export default function AnalyticsPage() {
               </div>
               <div className="pt-2">
                 <Link href="/campaigns">
-                  <Button size="sm" className="h-9">
+                  <Button size="sm" className="h-10 sm:h-9">
                     Go to campaigns
                     <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                   </Button>

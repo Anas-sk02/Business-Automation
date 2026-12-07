@@ -207,7 +207,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
         {onMobileMenuToggle && (
           <button
             onClick={onMobileMenuToggle}
-            className="p-1.5 -ml-1.5 md:hidden text-muted-foreground hover:text-foreground rounded-md hover:bg-muted/50"
+            className="inline-flex items-center justify-center h-10 w-10 -ml-2 md:hidden text-muted-foreground hover:text-foreground rounded-md hover:bg-muted/50"
             aria-label="Open navigation menu"
           >
             <Menu className="h-5 w-5" />
@@ -234,7 +234,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
         {/* Theme Toggle Button (Light / Soft Dark) */}
         <button
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="relative inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          className="relative inline-flex items-center justify-center h-10 w-10 sm:h-8 sm:w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           title={isHydrated ? `Switch to ${theme === "dark" ? "light" : "dark"} mode` : "Toggle theme"}
           aria-label="Toggle theme"
         >
@@ -254,7 +254,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
         >
           <div className="relative inline-flex">
             <DropdownMenuTrigger
-              className="relative inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+              className="relative inline-flex items-center justify-center h-10 w-10 sm:h-8 sm:w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
               aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
             >
               <Bell className="h-4 w-4" aria-hidden="true" />
@@ -341,7 +341,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
         {/* User Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="inline-flex items-center gap-2 h-8 pl-2 pr-2.5 rounded-md text-xs font-medium hover:bg-muted/50 transition-colors"
+            className="inline-flex items-center justify-center sm:justify-start gap-2 h-10 min-w-10 sm:h-8 sm:min-w-0 px-2 sm:pl-2 sm:pr-2.5 rounded-md text-xs font-medium hover:bg-muted/50 transition-colors"
           >
             <div className="w-5 h-5 rounded-full bg-secondary text-primary flex items-center justify-center font-bold text-[10px]">
               {userInitial}

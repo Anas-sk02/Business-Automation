@@ -156,4 +156,31 @@ test.describe("Phase 7 Regression Suite", () => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.locator('header a[href="/login"]')).toBeVisible();
   });
+
+  test("[S2-12] Mobile touch targets meet >= 40px on 390px viewport", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInAsTestUser(page);
+
+    for (const route of ["/today", "/pipeline", "/tasks", "/analytics", "/settings"]) {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 10_000 }).catch(() => {});
+      await page.waitForTimeout(200);
+
+      const small = await page.evaluate(() => {
+        const els = Array.from(document.querySelectorAll("header button, main button, main select"));
+        return els
+          .filter((el) => {
+            const style = window.getComputedStyle(el);
+            if (style.display === "none" || style.visibility === "hidden") return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 2 && r.height > 2 && (r.width < 40 || r.height < 40);
+          })
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return `${el.tagName}:${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 24)} (${Math.round(r.width)}x${Math.round(r.height)})`;
+          });
+      });
+      expect(small, `Touch targets <40px on ${route}@390`).toEqual([]);
+    }
+  });
 });

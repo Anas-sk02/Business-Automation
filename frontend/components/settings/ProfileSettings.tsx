@@ -289,7 +289,7 @@ export function ProfileSettings() {
                   <button
                     type="button"
                     onClick={() => handleRemoveService(index)}
-                    className="text-muted-foreground hover:text-foreground transition-colors"
+                    className="min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 -my-2 -mr-2 p-2 sm:p-0.5 inline-flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors"
                     aria-label={`Remove ${service}`}
                   >
                     <X className="w-3 h-3" />
@@ -323,7 +323,7 @@ export function ProfileSettings() {
                 variant="outline"
                 size="sm"
                 onClick={() => handleAddService()}
-                className="h-8 px-2.5 text-xs shrink-0"
+                className="h-10 sm:h-8 px-3 sm:px-2.5 text-xs shrink-0"
               >
                 <Plus className="w-3.5 h-3.5 mr-1" />
                 Add
@@ -333,7 +333,7 @@ export function ProfileSettings() {
 
           {/* Action Row */}
           <div className="pt-4 border-t border-border flex items-center justify-end">
-            <Button type="submit" disabled={isSaving} size="sm" className="h-9 px-4">
+            <Button type="submit" disabled={isSaving} size="sm" className="h-10 sm:h-9 px-4">
               {isSaving ? "Saving changes..." : "Save profile"}
             </Button>
           </div>

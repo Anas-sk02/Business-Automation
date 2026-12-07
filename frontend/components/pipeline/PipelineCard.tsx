@@ -99,7 +99,7 @@ export function PipelineCard({
         {!isOptedOut && (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="h-6 w-6 inline-flex items-center justify-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="h-10 w-10 sm:h-6 sm:w-6 -mr-2 sm:mr-0 inline-flex items-center justify-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted"
               title="Move to stage"
               aria-label={`Move ${lead.business_name} to stage`}
             >

@@ -163,7 +163,7 @@ export default function TodayPage() {
           </p>
         </div>
         <Link href="/campaigns/new">
-          <Button className="h-9">
+          <Button className="h-10 sm:h-9">
             <Plus className="mr-1.5 h-4 w-4" />
             New campaign
           </Button>

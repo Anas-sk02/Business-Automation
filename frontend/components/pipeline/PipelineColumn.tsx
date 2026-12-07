@@ -92,7 +92,7 @@ export function PipelineColumn({
             <Tooltip>
               <TooltipTrigger
                 aria-label="Automatic stage (locked for manual drag-and-drop)"
-                className="text-muted-foreground/70 hover:text-foreground cursor-help p-1.5 rounded-sm inline-flex items-center"
+                className="text-muted-foreground/70 hover:text-foreground cursor-help min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 p-1.5 rounded-sm inline-flex items-center justify-center"
               >
                 <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               </TooltipTrigger>

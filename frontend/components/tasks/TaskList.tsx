@@ -125,7 +125,7 @@ export function TaskList({ tasks, onTasksChanged }: TaskListProps) {
             <button
               key={p}
               onClick={() => setPriorityFilter(p)}
-              className={`px-2.5 py-1 rounded-md capitalize font-medium transition-colors ${
+              className={`min-h-10 min-w-10 sm:min-h-0 sm:min-w-0 px-3 py-2 sm:px-2.5 sm:py-1 rounded-md capitalize font-medium transition-colors ${
                 priorityFilter === p
                   ? "bg-primary text-primary-foreground shadow-xs"
                   : "bg-muted text-muted-foreground hover:text-foreground"
@@ -265,7 +265,7 @@ export function TaskList({ tasks, onTasksChanged }: TaskListProps) {
           <button
             type="button"
             onClick={() => setIsCompletedOpen(!isCompletedOpen)}
-            className="flex items-center justify-between w-full py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+            className="flex items-center justify-between w-full min-h-10 sm:min-h-0 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
           >
             <div className="flex items-center gap-2">
               {isCompletedOpen ? (

@@ -183,7 +183,7 @@ export function TaskRow({
         {!isCompleted && (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="h-7 w-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="h-10 w-10 sm:h-7 sm:w-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
               title="Snooze task"
               aria-label={`Snooze task '${task.title}'`}
             >
