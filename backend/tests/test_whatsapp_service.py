@@ -481,6 +481,60 @@ async def test_waha_core_single_session_limit_and_422_fallback(base_db):
 
 
 @pytest.mark.anyio
+async def test_send_message_enforces_opt_out_footer_paused_campaign_and_tenant_suppression(base_db, mock_waha_http):
+    """Verify send_message rejects missing opt-out line, paused campaign, and isolates suppression per tenant."""
+    service = WhatsAppService(db_client=base_db, http_client=mock_waha_http, provider="waha")
+
+    # 1. Missing opt-out line blocked even if approved
+    base_db.messages_data[0]["message_body"] = "Hi there, wanted to pitch SEO services."
+    with pytest.raises(ValueError, match="opt-out instructions"):
+        await service.send_message("msg_001", "user_xyz", ignore_quiet_hours=True)
+    base_db.messages_data[0]["message_body"] = "Hello Doctor.\n\nReply STOP to opt out"
+
+    # 2. Paused campaign blocked
+    base_db.campaigns_data[0]["status"] = "paused"
+    with pytest.raises(WhatsAppDeliveryError, match="paused"):
+        await service.send_message("msg_001", "user_xyz", ignore_quiet_hours=True)
+    base_db.campaigns_data[0]["status"] = "active"
+
+    # 3. Other tenant's suppressed lead with same phone does NOT falsely block user_xyz
+    base_db.campaigns_data.append({"id": "camp_other_tenant", "user_id": "other_user"})
+    base_db.leads_data.append({
+        "id": "lead_other_tenant",
+        "campaign_id": "camp_other_tenant",
+        "phone": "+919822012345",
+        "is_suppressed": True,
+        "pipeline_stage": "opted_out",
+    })
+    res_ok = await service.send_message("msg_001", "user_xyz", ignore_quiet_hours=True)
+    assert res_ok.wa_message_id == "waha_msg_12345_ack"
+
+    # 4. Same tenant's OTHER campaign lead with spaced unnormalized phone marked opted_out DOES block next send
+    base_db.messages_data.append({
+        "id": "msg_002",
+        "lead_id": "lead_001",
+        "campaign_id": "camp_001",
+        "direction": "outbound",
+        "to_number": "+919822012345",
+        "message_body": "Follow up.\n\nReply STOP to opt out",
+        "status": "approved",
+        "followup_attempt": 1,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    base_db.campaigns_data.append({"id": "camp_same_tenant_2", "user_id": "user_xyz"})
+    base_db.leads_data.append({
+        "id": "lead_same_tenant_opted_out",
+        "campaign_id": "camp_same_tenant_2",
+        "phone": "+91 98220 12345",
+        "is_suppressed": False,
+        "pipeline_stage": "opted_out",
+    })
+    with pytest.raises(LeadSuppressedError, match="suppressed or opted out"):
+        await service.send_message("msg_002", "user_xyz", ignore_quiet_hours=True)
+    assert base_db.messages_data[1]["status"] == "cancelled"
+
+
+@pytest.mark.anyio
 async def test_get_session_status_service_unavailable_on_network_error(base_db):
     """Verify graceful handling when WAHA container is unreachable."""
     mock_client = AsyncMock(spec=httpx.AsyncClient)

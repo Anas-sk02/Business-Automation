@@ -30,6 +30,16 @@ from backend.services.discovery import DiscoveryService
 
 logger = logging.getLogger("signalforge.whatsapp")
 
+OPT_OUT_FOOTER_HINTS: tuple[str, ...] = (
+    "opt out",
+    "opt-out",
+    "stop",
+    "unsubscribe",
+    "band karo",
+    "mat bhejo",
+    "nahi chahiye",
+)
+
 # Stages that must never regress when a message is sent
 ADVANCED_STAGES: set[str] = {
     "contacted",
@@ -553,6 +563,11 @@ class WhatsAppService:
         body_text = (message.get("message_body") or "").strip()
         if not body_text:
             raise ValueError(f"Message {message_id} has empty message body; cannot send an empty message")
+        body_lower = body_text.lower()
+        if not any(hint in body_lower for hint in OPT_OUT_FOOTER_HINTS):
+            raise ValueError(
+                f"Message {message_id} is missing mandatory opt-out instructions (e.g. 'Reply STOP to opt out')."
+            )
 
         # 2. Verify campaign ownership
         camp_res = (
@@ -567,6 +582,10 @@ class WhatsAppService:
                 f"Campaign {campaign_id} not found or access denied for user {user_id}"
             )
         campaign = camp_res.data[0]
+        if (campaign.get("status") or "").lower() in {"paused", "archived"}:
+            raise WhatsAppDeliveryError(
+                f"Campaign {campaign_id} is {campaign.get('status')}; resume it before sending outreach."
+            )
 
         # 3. Guard against already sent/queued messages
         current_status = message.get("status")
@@ -623,40 +642,38 @@ class WhatsAppService:
         if not normalized_phone:
             raise ValueError(f"Lead {lead_id} does not have a valid telephone number for WhatsApp delivery")
 
-        is_suppressed = lead.get("is_suppressed") or lead.get("pipeline_stage") == "opted_out"
+        is_suppressed = bool(lead.get("is_suppressed")) or lead.get("pipeline_stage") == "opted_out"
         if not is_suppressed:
-            # Check other leads belonging to this user with matching phone (normalized or raw)
-            other_res = (
-                self._db.table("leads")
-                .select("id, is_suppressed, pipeline_stage, phone")
-                .eq("phone", normalized_phone)
-                .execute()
-            )
-            for other in (other_res.data or []):
-                if other.get("is_suppressed") or other.get("pipeline_stage") == "opted_out":
-                    is_suppressed = True
-                    break
-
-            if not is_suppressed and raw_phone != normalized_phone:
-                raw_match_res = (
+            # Check all leads across THIS user's campaigns matching normalized phone (tenant-scoped)
+            user_camps_res = self._db.table("campaigns").select("id").eq("user_id", user_id).execute()
+            user_camp_ids = {c["id"] for c in (user_camps_res.data or []) if c.get("id")}
+            for cid in user_camp_ids:
+                camp_leads_res = (
                     self._db.table("leads")
-                    .select("id, is_suppressed, pipeline_stage, phone")
-                    .eq("phone", raw_phone)
+                    .select("id, campaign_id, is_suppressed, pipeline_stage, phone")
+                    .eq("campaign_id", cid)
                     .execute()
                 )
-                for other in (raw_match_res.data or []):
-                    if other.get("is_suppressed") or other.get("pipeline_stage") == "opted_out":
+                for other in (camp_leads_res.data or []):
+                    other_norm = DiscoveryService.normalize_phone(other.get("phone"))
+                    if other_norm == normalized_phone and (
+                        other.get("is_suppressed") or other.get("pipeline_stage") == "opted_out"
+                    ):
                         is_suppressed = True
                         break
+                if is_suppressed:
+                    break
 
         if not is_suppressed:
-            # Check standalone suppressions registry table if present
+            # Check standalone suppressions registry table if present (scoped to user_id when column exists)
             try:
-                supp_res = self._db.table("suppressions").select("id").eq("phone", normalized_phone).execute()
-                if supp_res.data:
-                    is_suppressed = True
-            except Exception:
-                pass
+                supp_res = self._db.table("suppressions").select("id, user_id").eq("phone", normalized_phone).execute()
+                for rec in (supp_res.data or []):
+                    if rec.get("user_id") in (None, user_id):
+                        is_suppressed = True
+                        break
+            except Exception as supp_err:
+                logger.debug(f"Suppressions table lookup notice: {supp_err}")
 
         if is_suppressed:
             # Mark message cancelled
