@@ -26,13 +26,23 @@ SignalForge AI supports dual WhatsApp providers to offer 100% free local develop
 
 ## 2. WAHA Setup (WhatsApp HTTP API)
 
-### 2.1 Starting WAHA Container
+### 2.1 Starting WAHA Container (Localhost-Only + Non-Default Credentials)
 
-Run the official lightweight WAHA container on port `3001` (to avoid conflicting with Next.js on port `3000` and FastAPI on `8000`):
+Bind WAHA strictly to loopback (`127.0.0.1:3001`) so the WAHA control API and dashboard are never exposed on public network interfaces (`0.0.0.0`), and set strong non-default credentials:
 
 ```powershell
-docker run -d --name waha -p 3001:3000 -v waha_data:/app/.sessions -e WHATSAPP_DEFAULT_ENGINE=NOWEB devlikeapro/waha
+docker run -d --name waha -p 127.0.0.1:3001:3000 -v waha_data:/app/.sessions `
+  -e WHATSAPP_DEFAULT_ENGINE=NOWEB `
+  -e WAHA_API_KEY=<strong-random-api-key> `
+  -e WAHA_DASHBOARD_USERNAME=<custom-admin-user> `
+  -e WAHA_DASHBOARD_PASSWORD=<strong-random-password> `
+  -e WHATSAPP_SWAGGER_USERNAME=<custom-swagger-user> `
+  -e WHATSAPP_SWAGGER_PASSWORD=<strong-random-password> `
+  devlikeapro/waha
 ```
+
+> **Security Note:** Never bind `-p 3001:3000` publicly without a firewall/reverse proxy, never commit real `WAHA_API_KEY` / passwords, and match `WAHA_API_KEY` in `backend/.env`.
+> **WAHA Core Limit:** Free `devlikeapro/waha` (Core) supports only a single `"default"` session (`WAHA_MULTI_SESSION=false`). Multi-tenant `user_{uuid}` sessions require WAHA Plus (`WAHA_MULTI_SESSION=true`) or Twilio.
 
 ### 2.2 Pairing WhatsApp Account via QR Code
 

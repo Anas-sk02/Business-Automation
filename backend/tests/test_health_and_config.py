@@ -98,6 +98,28 @@ def test_settings_validation_rejects_bad_input():
         Settings(
             SUPABASE_URL="https://example.com",
             SUPABASE_SERVICE_KEY="key",
-            AI_PROVIDER="unknown_ai",
+            AI_PROVIDER="unknown",
+        )
+
+    # Reject public/insecure WAHA URLs and default placeholder credentials
+    with pytest.raises(ValidationError, match="wildcard"):
+        Settings(
+            SUPABASE_URL="https://example.com",
+            SUPABASE_SERVICE_KEY="key",
+            WAHA_BASE_URL="http://0.0.0.0:3001",
+        )
+
+    with pytest.raises(ValidationError, match="https://"):
+        Settings(
+            SUPABASE_URL="https://example.com",
+            SUPABASE_SERVICE_KEY="key",
+            WAHA_BASE_URL="http://203.0.113.10:3001",
+        )
+
+    with pytest.raises(ValidationError, match="default or placeholder"):
+        Settings(
+            SUPABASE_URL="https://example.com",
+            SUPABASE_SERVICE_KEY="key",
+            WAHA_API_KEY="waha",
         )
 

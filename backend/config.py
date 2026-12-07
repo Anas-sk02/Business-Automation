@@ -82,6 +82,39 @@ class Settings(BaseSettings):
             raise ValueError(f"WHATSAPP_PROVIDER must be one of {allowed}")
         return v.lower()
 
+    @field_validator("WAHA_BASE_URL")
+    @classmethod
+    def validate_waha_base_url(cls, v: str) -> str:
+        from urllib.parse import urlparse
+
+        cleaned = (v or "").strip().rstrip("/")
+        if not cleaned:
+            return "http://127.0.0.1:3001"
+        parsed = urlparse(cleaned)
+        host = (parsed.hostname or "").lower()
+        if host in {"0.0.0.0", "*"}:
+            raise ValueError("WAHA_BASE_URL must not bind or target public wildcard hosts")
+        if parsed.scheme == "http" and host not in {"127.0.0.1", "localhost", "::1", "waha"}:
+            raise ValueError("Non-local WAHA_BASE_URL must use https://")
+        return cleaned
+
+    @field_validator("WAHA_API_KEY")
+    @classmethod
+    def validate_waha_api_key(cls, v: str) -> str:
+        cleaned = (v or "").strip()
+        weak_defaults = {
+            "waha",
+            "admin",
+            "secret",
+            "password",
+            "changeme",
+            "change_me_to_strong_random_key",
+            "123456",
+        }
+        if cleaned.lower() in weak_defaults:
+            raise ValueError("WAHA_API_KEY must not use a default or placeholder credential")
+        return cleaned
+
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(__file__), ".env"),
         env_file_encoding="utf-8",
