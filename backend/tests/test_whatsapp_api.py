@@ -13,6 +13,10 @@ Validates:
 - Standard response envelope format ({"data": ..., "message": "..."})
 """
 
+import base64
+import hashlib
+import hmac
+import json
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
@@ -320,9 +324,17 @@ def test_protected_routes_require_jwt(unauth_client):
 # 5. Public Webhooks
 # ============================================================================
 
+def _sign_waha(payload: dict, secret: str) -> tuple[bytes, dict]:
+    raw = json.dumps(payload).encode("utf-8")
+    sig = hmac.new(secret.encode("utf-8"), raw, hashlib.sha512).hexdigest()
+    return raw, {"Content-Type": "application/json", "X-Webhook-Hmac": sig}
+
+
 def test_public_webhook_post_receiver_no_jwt_needed(unauth_client):
-    """Verify POST /api/webhooks/whatsapp is public and processes WAHA delivery receipts."""
-    with patch(
+    """Verify POST /api/webhooks/whatsapp accepts signed WAHA receipts without JWT."""
+    from backend.config import settings
+
+    with patch.object(settings, "WEBHOOK_SECRET", "test_webhook_secret_123"), patch(
         "backend.routers.whatsapp.WebhookProcessorService.process_waha_webhook",
         new_callable=AsyncMock,
     ) as mock_waha:
@@ -335,12 +347,83 @@ def test_public_webhook_post_receiver_no_jwt_needed(unauth_client):
         )
 
         payload = {"event": "message.ack", "id": "waha_ack_999", "ack": 2}
-        response = unauth_client.post("/api/webhooks/whatsapp", json=payload)
+        raw, headers = _sign_waha(payload, "test_webhook_secret_123")
+        response = unauth_client.post("/api/webhooks/whatsapp", content=raw, headers=headers)
 
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "received"
         assert data["data"]["status"] == "delivered"
+
+
+def test_webhook_rejects_forged_payload_and_forged_stop(unauth_client):
+    """Verify forged payloads and forged STOP opt-out requests are rejected with 401."""
+    from backend.config import settings
+
+    forged_ack = {"event": "message.ack", "id": "forged_999", "ack": 2}
+    forged_stop = {
+        "event": "message",
+        "payload": {"id": "forged_stop_1", "from": "919822012345@c.us", "body": "STOP"},
+    }
+
+    with patch.object(settings, "WEBHOOK_SECRET", "real_secret_xyz"), patch(
+        "backend.routers.whatsapp.WebhookProcessorService.process_waha_webhook",
+        new_callable=AsyncMock,
+    ) as mock_waha, patch(
+        "backend.routers.whatsapp.WebhookProcessorService.process_twilio_webhook",
+        new_callable=AsyncMock,
+    ) as mock_twilio:
+        # 1. Missing signature on WAHA payload -> 401
+        res1 = unauth_client.post("/api/webhooks/whatsapp", json=forged_ack)
+        assert res1.status_code == 401
+
+        # 2. Forged STOP opt-out with wrong HMAC -> 401 (must not call processor)
+        raw, bad_headers = _sign_waha(forged_stop, "wrong_secret")
+        res2 = unauth_client.post("/api/webhooks/whatsapp", content=raw, headers=bad_headers)
+        assert res2.status_code == 401
+
+        # 3. Forged Twilio STOP without valid X-Twilio-Signature -> 401
+        res3 = unauth_client.post(
+            "/api/webhooks/whatsapp",
+            data={"From": "whatsapp:+919822012345", "Body": "STOP", "MessageSid": "SM_forged"},
+            headers={"X-Twilio-Signature": "forged_sig=="},
+        )
+        assert res3.status_code == 401
+
+        mock_waha.assert_not_called()
+        mock_twilio.assert_not_called()
+
+
+def test_webhook_accepts_valid_twilio_signature(unauth_client):
+    """Verify POST /api/webhooks/whatsapp accepts a validly signed Twilio webhook."""
+    from backend.config import settings
+    from backend.models.whatsapp import WebhookProcessResult
+
+    form_data = {"From": "whatsapp:+919822012345", "Body": "Yes please", "MessageSid": "SM_valid_1"}
+    url = "http://testserver/api/webhooks/whatsapp"
+    auth_token = "real_twilio_token_123"
+    base_str = url + "".join(f"{k}{form_data[k]}" for k in sorted(form_data.keys()))
+    sig = base64.b64encode(
+        hmac.new(auth_token.encode("utf-8"), base_str.encode("utf-8"), hashlib.sha1).digest()
+    ).decode("ascii")
+
+    with patch.object(settings, "WHATSAPP_AUTH_TOKEN", auth_token), patch(
+        "backend.routers.whatsapp.WebhookProcessorService.process_twilio_webhook",
+        new_callable=AsyncMock,
+    ) as mock_twilio:
+        mock_twilio.return_value = WebhookProcessResult(
+            event_type="inbound_reply",
+            wa_message_id="SM_valid_1",
+            status="processed",
+        )
+        res = unauth_client.post(
+            "/api/webhooks/whatsapp",
+            data=form_data,
+            headers={"X-Twilio-Signature": sig},
+        )
+        assert res.status_code == 200
+        assert res.json()["status"] == "received"
+        mock_twilio.assert_called_once()
 
 
 def test_meta_webhook_challenge_get_endpoint(unauth_client):
@@ -445,13 +528,16 @@ def test_update_draft_whitespace_body_fails_validation(client):
 
 
 def test_public_webhook_error_handled_gracefully(unauth_client):
-    """Verify webhook errors do not crash with 500 and return status error with 200."""
-    with patch(
+    """Verify signed webhook errors do not crash with 500 and return status error with 200."""
+    from backend.config import settings
+
+    with patch.object(settings, "WEBHOOK_SECRET", "test_webhook_secret_123"), patch(
         "backend.routers.whatsapp.WebhookProcessorService.process_waha_webhook",
         side_effect=RuntimeError("Corrupt payload"),
     ):
         payload = {"event": "message.ack", "corrupted": True}
-        response = unauth_client.post("/api/webhooks/whatsapp", json=payload)
+        raw, headers = _sign_waha(payload, "test_webhook_secret_123")
+        response = unauth_client.post("/api/webhooks/whatsapp", content=raw, headers=headers)
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "error"

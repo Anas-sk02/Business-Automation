@@ -7,11 +7,17 @@ Implements endpoints conforming to:
 - docs/security.md
 """
 
+import base64
+import hashlib
+import hmac
+import json
 import logging
 from typing import Any, Dict, List, Optional
+from urllib.parse import parse_qsl
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import PlainTextResponse
 
+from backend.config import settings
 from backend.database import get_supabase_client
 from backend.dependencies import get_current_user, get_owned_lead
 from backend.models.common import ResponseEnvelope
@@ -424,36 +430,90 @@ async def logout_whatsapp_session(
 # Public Webhook Endpoints (Unauthenticated per security.md)
 # ============================================================================
 
+def _verify_waha_webhook(request: Request, raw_body: bytes) -> bool:
+    """Verify WAHA webhook authenticity using HMAC or shared webhook secret (fail-closed)."""
+    secret = (settings.WEBHOOK_SECRET or "").strip()
+    if not secret:
+        return False
+
+    hmac_sig = (request.headers.get("X-Webhook-Hmac") or "").strip()
+    if hmac_sig:
+        algo_name = (request.headers.get("X-Webhook-Hmac-Algorithm") or "sha512").strip().lower()
+        hash_fn = hashlib.sha256 if algo_name == "sha256" else hashlib.sha512 if algo_name == "sha512" else None
+        if hash_fn is None:
+            return False
+        expected_hex = hmac.new(secret.encode("utf-8"), raw_body, hash_fn).hexdigest()
+        return hmac.compare_digest(expected_hex, hmac_sig.lower())
+
+    header_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
+    if header_secret:
+        return hmac.compare_digest(secret, header_secret)
+
+    return False
+
+
+def _verify_twilio_webhook(request: Request, form_params: Dict[str, Any]) -> bool:
+    """Verify Twilio webhook request using X-Twilio-Signature HMAC-SHA1 (or WEBHOOK_SECRET fallback)."""
+    twilio_sig = (request.headers.get("X-Twilio-Signature") or "").strip()
+    auth_token = (settings.WHATSAPP_AUTH_TOKEN or "").strip()
+    if twilio_sig and auth_token and auth_token != "your_twilio_auth_token":
+        base_str = str(request.url) + "".join(
+            f"{k}{form_params[k]}" for k in sorted(form_params.keys())
+        )
+        digest = hmac.new(auth_token.encode("utf-8"), base_str.encode("utf-8"), hashlib.sha1).digest()
+        expected_b64 = base64.b64encode(digest).decode("ascii")
+        if hmac.compare_digest(expected_b64, twilio_sig):
+            return True
+
+    secret = (settings.WEBHOOK_SECRET or "").strip()
+    header_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
+    if secret and header_secret:
+        return hmac.compare_digest(secret, header_secret)
+
+    return False
+
+
 @router.post(
     "/webhooks/whatsapp",
     summary="WhatsApp provider webhook receiver",
     tags=["Webhooks"],
 )
 async def receive_whatsapp_webhook(request: Request) -> Dict[str, Any]:
-    """Receive real-time delivery receipts and prospect inbound replies from WAHA or Twilio."""
-    content_type = request.headers.get("content-type", "")
+    """Receive verified delivery receipts and prospect inbound replies from WAHA or Twilio."""
+    raw_body = await request.body()
+    content_type = (request.headers.get("content-type") or "").lower()
 
-    if "application/json" in content_type:
+    payload: Dict[str, Any] = {}
+    is_form = "application/x-www-form-urlencoded" in content_type
+    if is_form:
         try:
-            payload = await request.json()
-        except Exception:
-            payload = {}
-    elif "application/x-www-form-urlencoded" in content_type:
-        try:
-            form_data = await request.form()
-            payload = dict(form_data)
+            payload = dict(parse_qsl(raw_body.decode("utf-8"), keep_blank_values=True))
         except Exception:
             payload = {}
     else:
         try:
-            payload = await request.json()
+            parsed = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+            if isinstance(parsed, dict):
+                payload = parsed
         except Exception:
             payload = {}
+
+    is_waha_event = (not is_form) and isinstance(payload, dict) and "event" in payload
+    is_authorized = (
+        _verify_waha_webhook(request, raw_body)
+        if is_waha_event
+        else _verify_twilio_webhook(request, payload)
+    )
+    if not is_authorized:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing webhook signature",
+        )
 
     service = WebhookProcessorService()
 
     try:
-        if isinstance(payload, dict) and "event" in payload:
+        if is_waha_event:
             # WAHA Container format
             result = await service.process_waha_webhook(payload)
         else:
@@ -483,6 +543,12 @@ async def verify_meta_webhook(
     hub_verify_token: Optional[str] = Query(None, alias="hub.verify_token"),
 ):
     """Respond to Meta/WhatsApp webhook verification challenge."""
+    secret = (settings.WEBHOOK_SECRET or "").strip()
+    if secret and (not hub_verify_token or not hmac.compare_digest(secret, hub_verify_token)):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid webhook verify token",
+        )
     if hub_challenge:
         return PlainTextResponse(content=hub_challenge)
     return {"status": "active"}
