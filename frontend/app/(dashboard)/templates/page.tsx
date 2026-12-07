@@ -175,7 +175,7 @@ export default function TemplatesPage() {
         </CardHeader>
 
         <CardContent>
-          <div className="border border-border rounded-md overflow-hidden">
+          <div className="border border-border rounded-md overflow-x-auto" tabIndex={0} role="region" aria-label="Registered templates">
             <table className="w-full text-left text-xs">
               <thead className="bg-muted/70 border-b border-border">
                 <tr className="text-foreground/80 font-semibold">

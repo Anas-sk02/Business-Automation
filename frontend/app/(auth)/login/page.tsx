@@ -87,7 +87,7 @@ function LoginForm() {
 
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#f6faf7] text-[#10251a]">
+    <main className="min-h-screen flex flex-col justify-center items-center p-4 bg-[#f6faf7] text-[#10251a]">
       <div className="w-full max-w-[420px] bg-white border border-[#e5ece7] rounded-2xl p-6 sm:p-8 shadow-[0_10px_30px_rgba(28,69,48,0.06)] space-y-6 text-[#10251a]">
         <div className="flex items-center justify-between pb-2 border-b border-[#e5ece7]">
           <Link href="/" className="flex items-center gap-2 font-extrabold text-base tracking-tight font-head">
@@ -196,7 +196,7 @@ function LoginForm() {
           </Link>
         </p>
       </div>
-    </div>
+    </main>
   );
 }
 

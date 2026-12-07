@@ -177,7 +177,7 @@ export function DiscoveryProgress({
               {statusData.total_leads_found} of {statusData.target_leads} target ({leadsPercent}%)
             </span>
           </div>
-          <Progress value={leadsPercent} className="h-2" />
+          <Progress value={leadsPercent} aria-label="Leads discovered" className="h-2" />
         </div>
 
         {/* Progress Bar 2: Queries Completed */}
@@ -190,7 +190,7 @@ export function DiscoveryProgress({
               {queriesCompleted} of {queriesTotal} queries ({queriesPercent}%)
             </span>
           </div>
-          <Progress value={queriesPercent} className="h-1.5 bg-secondary" />
+          <Progress value={queriesPercent} aria-label="Queries processed" className="h-1.5 bg-secondary" />
         </div>
 
         {/* Quick Stats Grid */}

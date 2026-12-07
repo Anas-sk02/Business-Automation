@@ -94,4 +94,29 @@ test.describe("Phase 7 Regression Suite", () => {
       }
     }
   });
+
+  test("[S2-05][S2-06][S2-07][S2-08] Zero axe-core violations and single h1 across desktop and mobile", async ({ page }) => {
+    test.setTimeout(120_000);
+    for (const pub of ["/", "/login", "/signup"]) {
+      await page.goto(pub, { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("load");
+      expect(await page.locator("h1").count(), `Single h1 on ${pub}`).toBe(1);
+      const axe = await new AxeBuilder({ page }).analyze();
+      expect(axe.violations.map((v) => `${v.impact}:${v.id}`), `Axe violations on ${pub}`).toEqual([]);
+    }
+
+    await signInAsTestUser(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const route of ["/today", "/campaigns", "/campaigns/ef57849d-89af-4cd5-be12-dc0935f42652", "/analytics", "/leads/c0021c26-432f-426b-9623-9b6a52498157", "/pipeline", "/tasks", "/templates", "/settings"]) {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 10_000 }).catch(() => {});
+      await page.waitForTimeout(200);
+      expect(await page.locator("h1").count(), `Single h1 on ${route}`).toBe(1);
+      const axe = await new AxeBuilder({ page }).analyze();
+      expect(
+        axe.violations.map((v) => `${v.impact}:${v.id} -> ${v.nodes.map((n) => n.html).join(", ")}`),
+        `Axe violations on ${route}@390`
+      ).toEqual([]);
+    }
+  });
 });

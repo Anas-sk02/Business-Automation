@@ -213,9 +213,9 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
             <Menu className="h-5 w-5" />
           </button>
         )}
-        <h1 className="text-base font-semibold text-foreground tracking-tight">
+        <span className="text-base font-semibold text-foreground tracking-tight">
           {getPageTitle(pathname)}
-        </h1>
+        </span>
       </div>
 
       {/* Right: Notifications popover + Status pills + Theme toggle + User dropdown menu */}
@@ -252,17 +252,22 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
             }
           }}
         >
-          <DropdownMenuTrigger
-            className="relative inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-            aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
-          >
-            <Bell className="h-4 w-4" />
+          <div className="relative inline-flex">
+            <DropdownMenuTrigger
+              className="relative inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+              aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+            </DropdownMenuTrigger>
             {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground animate-in zoom-in-50">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground animate-in zoom-in-50"
+              >
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
-          </DropdownMenuTrigger>
+          </div>
           <DropdownMenuContent align="end" className="w-80 sm:w-96 p-3 space-y-2">
             <div className="flex justify-between items-center pb-2 border-b border-border">
               <div className="flex items-center gap-2">

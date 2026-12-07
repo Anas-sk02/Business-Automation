@@ -110,9 +110,9 @@ export function ScoreLedger({
       {/* Header with Total Score and Status */}
       <div className="flex items-baseline justify-between gap-4">
         <div>
-          <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
+          <h2 className="text-sm font-medium text-muted-foreground tracking-wide">
             Fit score ledger
-          </h3>
+          </h2>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-3xl font-semibold tabular-nums text-foreground">
               {displayTotal}

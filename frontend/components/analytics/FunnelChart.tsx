@@ -81,6 +81,7 @@ export function FunnelChart({ funnel }: FunnelChartProps) {
                     className="h-full bg-primary rounded-sm transition-all duration-300"
                     style={{ width: `${barWidth}%` }}
                     role="progressbar"
+                    aria-label={`${step.name}: ${safeOverallRate}% of all leads`}
                     aria-valuenow={safeOverallRate}
                     aria-valuemin={0}
                     aria-valuemax={100}
@@ -96,7 +97,7 @@ export function FunnelChart({ funnel }: FunnelChartProps) {
           <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
             Funnel Summary Data
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Funnel summary data">
             <table className="w-full text-left text-xs text-muted-foreground">
               <thead>
                 <tr className="border-b border-border/60 text-foreground">

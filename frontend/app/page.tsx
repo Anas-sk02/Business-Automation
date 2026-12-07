@@ -22,6 +22,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#f7fbf8] text-[#10251a] overflow-x-hidden selection:bg-[#eaf7ef] selection:text-[#087753]">
       {/* Navigation */}
+      <header>
       <nav className="h-[76px] w-[min(1240px,calc(100%-48px))] mx-auto flex items-center justify-between relative z-20">
         <Link href="/" className="flex items-center gap-2.5 font-extrabold text-lg tracking-tight font-head">
           <span className="w-[34px] h-[34px] rounded-[11px] bg-gradient-to-br from-[#1ac77e] to-[#087753] flex items-center justify-center text-white shadow-[0_7px_15px_rgba(8,119,83,0.25)] relative ring-1 ring-white/50">
@@ -51,7 +52,9 @@ export default function LandingPage() {
           </Link>
         </div>
       </nav>
+      </header>
 
+      <main>
       {/* Hero Section */}
       <section className="w-[min(1240px,calc(100%-48px))] mx-auto pt-10 pb-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative">
         <div className="absolute w-[520px] h-[520px] right-[5%] top-4 rounded-full bg-[radial-gradient(circle,rgba(200,242,215,0.65),rgba(234,249,239,0.35)_55%,transparent_72%)] blur-[25px] pointer-events-none -z-0" />
@@ -444,6 +447,7 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
+      </main>
       <footer className="h-20 w-[min(1240px,calc(100%-48px))] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-[#edf1ed] text-[10px] text-[#4d5f54]">
         <div className="flex items-center gap-2 font-bold font-head text-[#10251a]">
           <span className="w-5 h-5 rounded-md bg-[#087753] flex items-center justify-center text-white">
