@@ -42,7 +42,7 @@ export function FindingsList({
   return (
     <div className={`space-y-3 ${className}`}>
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h4 className="text-xs font-semibold text-muted-foreground">
           Audit findings ({evidence.length})
         </h4>
         <span className="text-[11px] text-muted-foreground">Click View for measured details</span>

@@ -918,7 +918,7 @@ function LeadDetailContent({
         <div className="space-y-6">
           {/* Next Step Panel */}
           <div className="rounded-lg border border-border bg-card p-5 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-xs font-semibold text-muted-foreground">
               Recommended next step
             </h3>
             <div>
@@ -949,7 +949,7 @@ function LeadDetailContent({
 
           {/* Contact Details Card */}
           <div className="rounded-lg border border-border bg-card p-5 space-y-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-xs font-semibold text-muted-foreground">
               Contact information
             </h3>
             <div className="space-y-3 text-sm">

@@ -168,7 +168,7 @@ export function EvidenceDrawer({
           <div className="flex flex-wrap items-center gap-2 mb-1">
             {/* Severity Pill */}
             <span
-              className={`rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wider border ${severityStyle.badgeClass}`}
+              className={`rounded px-2 py-0.5 text-xs font-semibold border ${severityStyle.badgeClass}`}
             >
               {severityStyle.label} severity
             </span>
@@ -192,7 +192,7 @@ export function EvidenceDrawer({
 
         {/* Detailed Description */}
         <div className="space-y-2 rounded-md border border-border/70 bg-card p-4">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h4 className="text-xs font-semibold text-muted-foreground">
             Finding details
           </h4>
           <p className="text-sm text-foreground leading-relaxed">{evidence.description}</p>
@@ -210,7 +210,7 @@ export function EvidenceDrawer({
         {/* Measured Values / Structured Evidence Data */}
         {evidence.evidence_data && Object.keys(evidence.evidence_data).length > 0 && (
           <div className="space-y-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h4 className="text-xs font-semibold text-muted-foreground">
               Measured evidence data
             </h4>
             <div className="rounded-md border border-border/70 bg-muted/20 p-3 text-xs space-y-2 font-mono">
@@ -232,7 +232,7 @@ export function EvidenceDrawer({
 
         {/* Tested URL Context */}
         <div className="space-y-1.5 text-xs">
-          <span className="text-muted-foreground uppercase tracking-wider font-semibold text-[11px]">
+          <span className="text-muted-foreground font-semibold text-[11px]">
             Target URL
           </span>
           <div className="flex items-center gap-2 break-all text-foreground font-mono bg-muted/30 p-2.5 rounded border border-border">
@@ -253,7 +253,7 @@ export function EvidenceDrawer({
         {/* Screenshot Context if Available */}
         {safeScreenshotUrl && (
           <div className="space-y-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h4 className="text-xs font-semibold text-muted-foreground">
               Visual context
             </h4>
             <div className="rounded border border-border bg-card overflow-hidden">

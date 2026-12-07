@@ -174,7 +174,7 @@ export function TaskList({ tasks, onTasksChanged }: TaskListProps) {
       {overdueTasks.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-destructive flex items-center gap-1.5">
+            <h2 className="text-xs font-semibold text-destructive flex items-center gap-1.5">
               <AlertCircle className="h-3.5 w-3.5" />
               Overdue
             </h2>
@@ -204,7 +204,7 @@ export function TaskList({ tasks, onTasksChanged }: TaskListProps) {
       {todayTasks.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+            <h2 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-primary" />
               Today
             </h2>
@@ -234,7 +234,7 @@ export function TaskList({ tasks, onTasksChanged }: TaskListProps) {
       {upcomingTasks.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <h2 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
               Upcoming
             </h2>
             <Badge
@@ -265,7 +265,7 @@ export function TaskList({ tasks, onTasksChanged }: TaskListProps) {
           <button
             type="button"
             onClick={() => setIsCompletedOpen(!isCompletedOpen)}
-            className="flex items-center justify-between w-full min-h-10 sm:min-h-0 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+            className="flex items-center justify-between w-full min-h-10 sm:min-h-0 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
           >
             <div className="flex items-center gap-2">
               {isCompletedOpen ? (

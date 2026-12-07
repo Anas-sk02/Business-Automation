@@ -74,7 +74,7 @@ export function LighthouseScores({
   return (
     <div className={`rounded-md border border-border/60 bg-muted/10 p-4 ${className}`}>
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h4 className="text-xs font-semibold text-muted-foreground">
           Lighthouse scores
         </h4>
         <span className="text-[11px] text-muted-foreground">Thresholds: 0-49, 50-89, 90-100</span>

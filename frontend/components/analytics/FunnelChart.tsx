@@ -94,8 +94,8 @@ export function FunnelChart({ funnel }: FunnelChartProps) {
 
         {/* Accessible Text Summary Table per UI-UX.md §6.11 */}
         <div className="pt-4 border-t border-border">
-          <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-            Funnel Summary Data
+          <div className="text-xs font-semibold text-muted-foreground mb-2">
+            Funnel summary data
           </div>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Funnel summary data">
             <table className="w-full text-left text-xs text-muted-foreground">

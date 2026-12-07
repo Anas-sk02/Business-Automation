@@ -21,7 +21,7 @@ export function ScoreBreakdown({
   return (
     <div className={`space-y-3 ${className}`}>
       {title && (
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h3 className="text-xs font-semibold text-muted-foreground">
           {title}
         </h3>
       )}

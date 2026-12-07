@@ -51,4 +51,26 @@ describe("QA Audit Regression Tests", () => {
       assert.doesNotMatch(src, /rel=["']noreferrer noopener["']/, `${f} should use rel="noopener noreferrer"`);
     }
   });
+
+  it("[S3-06] Dashboard components avoid decorative uppercase and backdrop-blur", () => {
+    const dashboardRoots = [
+      path.join(FRONTEND_DIR, "components"),
+      path.join(FRONTEND_DIR, "app/(dashboard)"),
+    ];
+    const collectTsx = (dir) => {
+      const out = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) out.push(...collectTsx(full));
+        else if (entry.name.endsWith(".tsx")) out.push(full);
+      }
+      return out;
+    };
+    const files = dashboardRoots.flatMap(collectTsx);
+    for (const f of files) {
+      const src = fs.readFileSync(f, "utf8");
+      assert.doesNotMatch(src, /\buppercase\b/, `${path.relative(FRONTEND_DIR, f)} must not use uppercase`);
+      assert.doesNotMatch(src, /\bbackdrop-blur/, `${path.relative(FRONTEND_DIR, f)} must not use backdrop-blur`);
+    }
+  });
 });

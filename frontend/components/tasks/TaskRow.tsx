@@ -172,7 +172,7 @@ export function TaskRow({
         {/* Priority Badge */}
         <Badge
           variant="outline"
-          className={`text-[10px] uppercase font-semibold tracking-wider px-1.5 py-0 rounded-xs border capitalize ${getPriorityBadge(
+          className={`text-[10px] font-semibold px-1.5 py-0 rounded-xs border capitalize ${getPriorityBadge(
             task.priority
           )}`}
         >

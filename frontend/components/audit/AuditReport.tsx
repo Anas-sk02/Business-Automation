@@ -180,7 +180,7 @@ export function AuditReport({
               )}
             </p>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-md font-medium uppercase tracking-wide bg-good/10 text-good border border-good/30">
+          <span className="text-xs px-2.5 py-1 rounded-md font-medium bg-good/10 text-good border border-good/30">
             Audit complete
           </span>
         </div>
@@ -238,7 +238,7 @@ export function AuditReport({
               </strong>
               . Horizontal scroll detected on 375 px screen.
             </span>
-            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-problem/20 text-problem">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-problem/20 text-problem">
               Defect
             </span>
           </div>

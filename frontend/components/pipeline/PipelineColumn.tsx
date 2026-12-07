@@ -75,7 +75,7 @@ export function PipelineColumn({
       {/* Column Header */}
       <div className="flex items-center justify-between px-3.5 py-3 border-b border-border bg-card rounded-t-xl">
         <div className="flex items-center gap-2">
-          <span className="font-semibold text-xs tracking-tight text-foreground uppercase">
+          <span className="font-semibold text-xs tracking-tight text-foreground">
             {title}
           </span>
           <Badge
@@ -103,7 +103,7 @@ export function PipelineColumn({
           </TooltipProvider>
         ) : (
           <span
-            className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider"
+            className="text-[10px] text-muted-foreground font-medium"
             title="Manual stage — drop cards here"
           >
             Manual

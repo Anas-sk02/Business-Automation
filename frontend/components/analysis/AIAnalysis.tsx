@@ -175,7 +175,7 @@ export function AIAnalysis({
       {/* 1. Business Summary Card (Serif style + plain caption per docs/UI-UX.md §5.7) */}
       <div className="rounded-lg border border-border bg-card p-6 space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-xs font-semibold text-muted-foreground">
             Business summary
           </h3>
           <div className="flex items-center gap-2">
@@ -213,7 +213,7 @@ export function AIAnalysis({
       {/* 2. Key Strengths */}
       {strengths.length > 0 && (
         <div className="rounded-lg border border-border bg-card p-6 space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-xs font-semibold text-muted-foreground">
             Established strengths
           </h3>
           <ul className="space-y-2">
@@ -230,7 +230,7 @@ export function AIAnalysis({
       {/* 3. Opportunities & Verified Findings */}
       <div className="rounded-lg border border-border bg-card p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-xs font-semibold text-muted-foreground">
             Identified opportunities ({opportunities.length})
           </h3>
         </div>
@@ -305,7 +305,7 @@ export function AIAnalysis({
       {/* 4. Recommended Service & Pitch Angle */}
       {(recService || pitchAngle) && (
         <div className="rounded-lg border border-border bg-card p-6 space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <h3 className="text-xs font-semibold text-muted-foreground">
             Recommended outreach angle
           </h3>
 
