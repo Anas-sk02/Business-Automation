@@ -215,8 +215,15 @@ export default function CampaignsPage() {
                   return (
                     <tr
                       key={camp.id}
+                      tabIndex={0}
                       onClick={() => router.push(`/campaigns/${camp.id}`)}
-                      className="h-11 hover:bg-secondary cursor-pointer transition-colors"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          router.push(`/campaigns/${camp.id}`);
+                        }
+                      }}
+                      className="h-11 hover:bg-secondary focus-visible:bg-secondary focus-visible:outline-none cursor-pointer transition-colors"
                     >
                       <td className="px-4 py-2.5 font-medium text-foreground max-w-[200px] truncate">
                         {camp.name}

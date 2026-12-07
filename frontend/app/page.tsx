@@ -37,16 +37,16 @@ export default function LandingPage() {
           <a href="#safeguards" className="hover:text-[#087753] transition-colors">Safeguards</a>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           <Link
             href="/login"
-            className="hidden sm:inline-flex items-center justify-center h-[38px] px-4 rounded-[11px] bg-white border border-[#e5ece7] text-[#31503e] text-xs font-bold hover:bg-[#f7faf8] transition-all shadow-sm"
+            className="inline-flex items-center justify-center h-[38px] px-3 sm:px-4 rounded-[11px] bg-white border border-[#e5ece7] text-[#31503e] text-xs font-bold hover:bg-[#f7faf8] transition-all shadow-sm whitespace-nowrap"
           >
             Log in
           </Link>
           <Link
             href="/signup"
-            className="inline-flex items-center justify-center h-[38px] px-4 rounded-[11px] bg-[#087753] text-white text-xs font-bold hover:bg-[#065c40] transition-all shadow-[0_8px_18px_rgba(8,119,83,0.2)]"
+            className="inline-flex items-center justify-center h-[38px] px-3 sm:px-4 rounded-[11px] bg-[#087753] text-white text-xs font-bold hover:bg-[#065c40] transition-all shadow-[0_8px_18px_rgba(8,119,83,0.2)] whitespace-nowrap"
           >
             Create account
           </Link>

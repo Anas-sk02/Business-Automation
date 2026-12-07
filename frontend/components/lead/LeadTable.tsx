@@ -733,8 +733,15 @@ export function LeadTable({
                 return (
                   <TableRow
                     key={lead.id}
+                    tabIndex={0}
                     onClick={() => handleRowClick(lead)}
-                    className="h-11 border-b border-border/60 hover:bg-primary/5 cursor-pointer transition-colors"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleRowClick(lead);
+                      }
+                    }}
+                    className="h-11 border-b border-border/60 hover:bg-primary/5 focus-visible:bg-primary/10 focus-visible:outline-none cursor-pointer transition-colors"
                   >
                     {/* Business Name & Address */}
                     <TableCell className="py-2.5">

@@ -119,4 +119,41 @@ test.describe("Phase 7 Regression Suite", () => {
       ).toEqual([]);
     }
   });
+
+  test("[S2-09] Password toggle and table rows are keyboard reachable and activatable", async ({ page }) => {
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    const toggleBtn = page.locator('button[aria-label="Show password"]');
+    await expect(toggleBtn).not.toHaveAttribute("tabindex", "-1");
+    await page.locator("#password").focus();
+    await page.keyboard.press("Tab");
+    await expect(toggleBtn).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#password")).toHaveAttribute("type", "text");
+
+    await signInAsTestUser(page);
+    await page.goto("/campaigns", { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("tbody tr");
+    const firstRow = page.locator("tbody tr", { hasText: "Clinics in Nagpur" });
+    await expect(firstRow).toHaveAttribute("tabindex", "0");
+    await firstRow.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/\/campaigns\/[^/]+$/);
+  });
+
+  test("[S2-10] Campaign detail header action buttons wrap cleanly without clipping at 390px", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInAsTestUser(page);
+    await page.goto("/campaigns/ef57849d-89af-4cd5-be12-dc0935f42652", { waitUntil: "domcontentloaded" });
+    const optionsBtn = page.locator('button[aria-label="Campaign options"]');
+    await expect(optionsBtn).toBeVisible();
+    const box = await optionsBtn.boundingBox();
+    expect(box).toBeTruthy();
+    expect(box.x + box.width, "Options button clipped past 390px viewport").toBeLessThanOrEqual(390);
+  });
+
+  test("[S2-11] Landing header Log in link is visible on 390px mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('header a[href="/login"]')).toBeVisible();
+  });
 });
