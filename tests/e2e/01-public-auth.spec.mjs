@@ -8,22 +8,25 @@ test.describe("Phase 2A: Public Routes, Auth Guards, Login & Signup", () => {
 
     await expect(page.locator("h1")).toContainText("Turn local websites");
 
-    // Check every visible image loads properly with alt text and no distortion
-    const imgChecks = await page.evaluate(() => {
-      return Array.from(document.querySelectorAll("img")).map((img) => ({
-        src: img.src,
-        alt: img.alt,
-        complete: img.complete,
-        naturalWidth: img.naturalWidth,
-        naturalHeight: img.naturalHeight,
-        clientWidth: img.clientWidth,
-        clientHeight: img.clientHeight,
-      }));
-    });
-
-    for (const img of imgChecks) {
-      expect(img.alt.trim().length, `Missing alt on ${img.src}`).toBeGreaterThan(0);
-      expect(img.complete && img.naturalWidth > 0, `Broken image ${img.src}`).toBe(true);
+    // Check every image loads properly with alt text and non-zero naturalWidth
+    // Scroll each image into view so below-the-fold lazy next/image cards trigger loading cleanly
+    const imgCount = await page.locator("img").count();
+    for (let i = 0; i < imgCount; i++) {
+      const imgLoc = page.locator("img").nth(i);
+      await imgLoc.scrollIntoViewIfNeeded();
+      await expect
+        .poll(
+          () =>
+            imgLoc.evaluate((img) => ({
+              alt: img.alt,
+              src: img.src,
+              loaded: img.complete && img.naturalWidth > 0,
+            })),
+          { timeout: 10_000 }
+        )
+        .toMatchObject({ loaded: true });
+      const info = await imgLoc.evaluate((img) => ({ alt: img.alt, src: img.src }));
+      expect(info.alt.trim().length, `Missing alt on ${info.src}`).toBeGreaterThan(0);
     }
 
     // Check all internal links resolve cleanly (no 404)

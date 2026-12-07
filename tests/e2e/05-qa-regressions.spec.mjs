@@ -121,7 +121,7 @@ test.describe("Phase 7 Regression Suite", () => {
   });
 
   test("[S2-09] Password toggle and table rows are keyboard reachable and activatable", async ({ page }) => {
-    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    await page.goto("/login", { waitUntil: "networkidle" });
     const toggleBtn = page.locator('button[aria-label="Show password"]');
     await expect(toggleBtn).not.toHaveAttribute("tabindex", "-1");
     await page.locator("#password").focus();
@@ -131,7 +131,7 @@ test.describe("Phase 7 Regression Suite", () => {
     await expect(page.locator("#password")).toHaveAttribute("type", "text");
 
     await signInAsTestUser(page);
-    await page.goto("/campaigns", { waitUntil: "domcontentloaded" });
+    await page.goto("/campaigns", { waitUntil: "networkidle" });
     await page.waitForSelector("tbody tr");
     const firstRow = page.locator("tbody tr", { hasText: "Clinics in Nagpur" });
     await expect(firstRow).toHaveAttribute("tabindex", "0");

@@ -7,28 +7,47 @@ test.describe("Phase 2B: Authenticated Dashboard Flows, Error States, Devanagari
   });
 
   test("Today page: normal load, zero console errors, navigation, back/forward, and refresh", async ({ page }) => {
+    let pendingApi = 0;
+    const onReq = (req) => {
+      if (req.url().startsWith(BACKEND_URL)) pendingApi += 1;
+    };
+    const onDone = (req) => {
+      if (req.url().startsWith(BACKEND_URL)) pendingApi = Math.max(0, pendingApi - 1);
+    };
+    page.on("request", onReq);
+    page.on("requestfinished", onDone);
+    page.on("requestfailed", onDone);
+    const waitBackendIdle = () =>
+      expect.poll(() => pendingApi, { timeout: 15_000 }).toBe(0);
+
     const monitors = attachRuntimeMonitors(page);
     await expect(page.locator("main h1", { hasText: "Today" })).toBeVisible();
     await expect(page.locator("text=replies waiting")).toBeVisible();
     await expect(page.locator("text=drafts to approve")).toBeVisible();
     await expect(page.locator("text=follow-ups due")).toBeVisible();
     await expect(page.locator("text=tasks overdue")).toBeVisible();
+    await waitBackendIdle();
 
     // Navigate to Campaigns via Sidebar -> Browser Back -> Forward
     await page.click('aside nav a[href="/campaigns"]');
     await page.waitForURL("**/campaigns");
-    await page.waitForLoadState("networkidle");
     await expect(page.locator("main h1", { hasText: "Campaigns" })).toBeVisible();
+    await page.waitForTimeout(150);
+    await waitBackendIdle();
 
     await page.goBack();
     await page.waitForURL("**/today");
-    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(150);
+    await waitBackendIdle();
+
     await page.goForward();
     await page.waitForURL("**/campaigns");
-    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(150);
+    await waitBackendIdle();
 
     await page.reload({ waitUntil: "networkidle" });
     await expect(page.locator("main h1", { hasText: "Campaigns" })).toBeVisible();
+    await waitBackendIdle();
 
     const report = monitors.getReport();
     expect(report.pageErrors).toEqual([]);
@@ -275,13 +294,13 @@ test.describe("Phase 2B: Authenticated Dashboard Flows, Error States, Devanagari
         }
 
         // Switch through tabs: Audit -> Analysis -> WhatsApp -> Tasks
-        await page.click("button:has-text('Analysis')");
+        await page.getByRole("button", { name: "Analysis", exact: true }).click();
         await page.waitForTimeout(300);
-        await page.click("button:has-text('WhatsApp')");
+        await page.getByRole("button", { name: "WhatsApp", exact: true }).click();
         await page.waitForTimeout(300);
-        await page.click("button:has-text('Tasks')");
+        await page.getByRole("button", { name: "Tasks", exact: true }).click();
         await page.waitForTimeout(300);
-        await page.click("button:has-text('Audit')");
+        await page.getByRole("button", { name: "Audit", exact: true }).click();
         await page.waitForTimeout(300);
 
         // Open EvidenceDrawer if View button exists
