@@ -132,13 +132,13 @@ export function PipelineCard({
       </div>
 
       {/* Meta Line: Category, Location, or Campaign */}
-      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground line-clamp-1">
+      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
         {lead.category && (
-          <span className="truncate">{lead.category}</span>
+          <span className="shrink-0 font-medium">{lead.category}</span>
         )}
-        {lead.category && lead.address && <span>•</span>}
+        {lead.category && lead.address && <span className="shrink-0">•</span>}
         {lead.address && (
-          <span className="truncate">{lead.address}</span>
+          <span className="min-w-0 truncate">{lead.address}</span>
         )}
         {!lead.category && !lead.address && lead.campaign_name && (
           <span className="truncate flex items-center gap-1">

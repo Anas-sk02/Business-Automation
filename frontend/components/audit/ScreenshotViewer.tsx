@@ -56,12 +56,13 @@ export function ScreenshotViewer({
   const dateObj = capturedAt ? new Date(capturedAt) : null;
   const formattedDate =
     dateObj && !Number.isNaN(dateObj.getTime())
-      ? dateObj.toLocaleString("en-US", {
-          month: "short",
+      ? dateObj.toLocaleString("en-IN", {
           day: "numeric",
+          month: "short",
           year: "numeric",
           hour: "2-digit",
           minute: "2-digit",
+          timeZone: "Asia/Kolkata",
         })
       : "Not recorded";
 

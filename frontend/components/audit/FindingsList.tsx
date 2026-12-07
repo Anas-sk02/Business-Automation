@@ -56,10 +56,11 @@ export function FindingsList({
           const StatusIcon = verification.icon;
 
           const formattedDate = item.detected_at
-            ? new Date(item.detected_at).toLocaleDateString("en-US", {
-                month: "short",
+            ? new Date(item.detected_at).toLocaleDateString("en-IN", {
                 day: "numeric",
+                month: "short",
                 year: "numeric",
+                timeZone: "Asia/Kolkata",
               })
             : "Recently";
 

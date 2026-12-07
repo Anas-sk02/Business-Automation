@@ -288,25 +288,26 @@ export default function TodayPage() {
               return (
                 <div
                   key={task.id}
-                  className="flex items-center justify-between p-3.5 hover:bg-muted/30 transition-colors text-xs"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 p-3.5 hover:bg-muted/30 transition-colors text-xs"
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${chip.style}`}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 mt-0.5 sm:mt-0 ${chip.style}`}
                     >
                       {chip.label}
                     </span>
 
                     <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-foreground truncate">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="font-medium text-foreground sm:truncate">
                           {task.title}
                         </span>
-                        {task.lead_name && (
-                          <span className="text-muted-foreground truncate">
-                            • {task.lead_name}
-                          </span>
-                        )}
+                        {task.lead_name &&
+                          !task.title.toLowerCase().includes(task.lead_name.toLowerCase()) && (
+                            <span className="text-muted-foreground truncate">
+                              • {task.lead_name}
+                            </span>
+                          )}
                       </div>
                       {task.description && (
                         <p className="text-muted-foreground text-[11px] line-clamp-1">
@@ -316,7 +317,7 @@ export default function TodayPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0 ml-2">
+                  <div className="flex items-center justify-end gap-3 shrink-0 pl-14 sm:pl-2">
                     {task.due_date && (
                       <span
                         className={`flex items-center gap-1 ${

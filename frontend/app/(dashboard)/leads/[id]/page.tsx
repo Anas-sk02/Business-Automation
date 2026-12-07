@@ -686,25 +686,25 @@ function LeadDetailContent({
 
           {/* Sub-line: Category · City, State · Rating · Website · Phone */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <span>{lead.category || "Not listed"}</span>
+            <span>{lead.category || "Category: Not listed"}</span>
             <span>·</span>
             <span>
               {lead.city && lead.state
                 ? `${lead.city}, ${lead.state}`
-                : lead.city || lead.state || "Not listed"}
+                : lead.city || lead.state || "Location: Not listed"}
             </span>
             <span>·</span>
             <span className="tabular-nums">
               {lead.rating !== null && lead.rating !== undefined
                 ? `${lead.rating} (${lead.review_count ?? 0} reviews)`
-                : "Not listed"}
+                : "Rating: Not listed"}
             </span>
             <span>·</span>
             {safeWebsiteUrl ? (
               <a
                 href={safeWebsiteUrl}
                 target="_blank"
-                rel="noreferrer noopener"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-primary hover:underline"
               >
                 Website <ExternalLink className="size-3" />
@@ -713,7 +713,7 @@ function LeadDetailContent({
               <span className="text-muted-foreground">Website: Not listed</span>
             )}
             <span>·</span>
-            <span>{lead.phone ? lead.phone : "Phone: Not listed"}</span>
+            <span className="whitespace-nowrap">{lead.phone ? lead.phone : "Phone: Not listed"}</span>
           </div>
         </div>
 
@@ -995,7 +995,7 @@ function LeadDetailContent({
                     <a
                       href={safeWebsiteUrl}
                       target="_blank"
-                      rel="noreferrer noopener"
+                      rel="noopener noreferrer"
                       className="text-primary hover:underline break-all"
                     >
                       {lead.website_url}
@@ -1018,7 +1018,7 @@ function LeadDetailContent({
                         `${lead.business_name} ${lead.address}`
                       )}`}
                       target="_blank"
-                      rel="noreferrer noopener"
+                      rel="noopener noreferrer"
                       className="text-foreground hover:text-primary transition-colors block text-xs"
                     >
                       {lead.address}

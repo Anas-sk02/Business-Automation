@@ -113,13 +113,15 @@ export function ScoreLedger({
           <h2 className="text-sm font-medium text-muted-foreground tracking-wide">
             Fit score ledger
           </h2>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-3xl font-semibold tabular-nums text-foreground">
-              {displayTotal}
-            </span>
-            <span className="text-sm text-muted-foreground">/ 100</span>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="text-3xl font-semibold tabular-nums text-foreground">
+                {displayTotal}
+              </span>
+              <span className="text-sm text-muted-foreground">/ 100</span>
+            </div>
             <span
-              className={`ml-2 text-xs font-medium px-2 py-0.5 rounded-full ${
+              className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${
                 qualifies
                   ? "bg-primary/10 text-primary border border-primary/20"
                   : "bg-muted text-muted-foreground border border-border"

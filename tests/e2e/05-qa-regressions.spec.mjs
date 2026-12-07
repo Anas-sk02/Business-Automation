@@ -213,4 +213,17 @@ test.describe("Phase 7 Regression Suite", () => {
     await page.goto("/campaigns", { waitUntil: "domcontentloaded" });
     await expect(page.locator('main [data-slot="skeleton"]').first()).toBeVisible();
   });
+
+  test("[S2-17][S3-04] Lead detail has no double 'Not listed' and Today has no duplicate business name", async ({ page }) => {
+    await signInAsTestUser(page);
+    await page.goto("/leads/c0021c26-432f-426b-9623-9b6a52498157", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 10_000 }).catch(() => {});
+    const leadMain = await page.locator("main").innerText();
+    expect(leadMain).not.toMatch(/Not listed\s*·\s*Not listed/);
+
+    await page.goto("/today", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 10_000 }).catch(() => {});
+    const todayMain = await page.locator("main").innerText();
+    expect(todayMain).not.toContain("Adil Homeo Heart Care Centre • Adil Homeo Heart Care Centre");
+  });
 });

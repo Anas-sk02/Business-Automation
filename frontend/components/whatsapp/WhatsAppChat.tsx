@@ -56,9 +56,10 @@ export function get24HourWindowStatus(messages: WhatsAppMessage[]): {
 
   if (now < windowClosesTime) {
     const closesAt = new Date(windowClosesTime);
-    const formatted = closesAt.toLocaleTimeString([], {
+    const formatted = closesAt.toLocaleTimeString("en-IN", {
       hour: "numeric",
       minute: "2-digit",
+      timeZone: "Asia/Kolkata",
     });
     return {
       isOpen: true,
@@ -78,7 +79,11 @@ export function formatMessageTime(isoString?: string | null): string {
   try {
     const dt = new Date(isoString);
     if (isNaN(dt.getTime())) return "";
-    return dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return dt.toLocaleTimeString("en-IN", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "Asia/Kolkata",
+    });
   } catch {
     return "";
   }

@@ -170,7 +170,7 @@ export function AuditReport({
                 <a
                   href={safeTestedUrl}
                   target="_blank"
-                  rel="noreferrer noopener"
+                  rel="noopener noreferrer"
                   className="font-mono text-primary hover:underline inline-flex items-center gap-1"
                 >
                   {audit.tested_url} <ExternalLink className="size-3" />

@@ -144,12 +144,13 @@ export function EvidenceDrawer({
   const dateObj = evidence.detected_at ? new Date(evidence.detected_at) : null;
   const formattedDate =
     dateObj && !Number.isNaN(dateObj.getTime())
-      ? dateObj.toLocaleString("en-US", {
-          month: "short",
+      ? dateObj.toLocaleString("en-IN", {
           day: "numeric",
+          month: "short",
           year: "numeric",
           hour: "2-digit",
           minute: "2-digit",
+          timeZone: "Asia/Kolkata",
         })
       : "Timestamp not available";
 
@@ -240,7 +241,7 @@ export function EvidenceDrawer({
               <a
                 href={safeTestedUrl}
                 target="_blank"
-                rel="noreferrer noopener"
+                rel="noopener noreferrer"
                 className="text-primary hover:underline shrink-0"
               >
                 <ExternalLink className="size-3.5" />

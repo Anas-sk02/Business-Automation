@@ -23,4 +23,32 @@ describe("QA Audit Regression Tests", () => {
       "Expected unsafe next fallback to be '/today'"
     );
   });
+
+  it("[S2-16] Audit and WhatsApp components use en-IN / Asia/Kolkata instead of en-US or []", () => {
+    const files = [
+      "components/audit/EvidenceDrawer.tsx",
+      "components/audit/FindingsList.tsx",
+      "components/audit/ScreenshotViewer.tsx",
+      "components/whatsapp/WhatsAppChat.tsx",
+    ];
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(FRONTEND_DIR, f), "utf8");
+      assert.doesNotMatch(src, /toLocale(?:Date|Time)?String\(\s*["']en-US["']/, `${f} must not use en-US`);
+      assert.doesNotMatch(src, /toLocale(?:Date|Time)?String\(\s*\[\s*\]/, `${f} must not use browser default [] locale`);
+      assert.match(src, /en-IN/, `${f} must use en-IN`);
+    }
+  });
+
+  it("[S2-18] External target=_blank anchors consistently use rel=\"noopener noreferrer\"", () => {
+    const files = [
+      "app/(dashboard)/leads/[id]/page.tsx",
+      "components/audit/AuditReport.tsx",
+      "components/audit/EvidenceDrawer.tsx",
+      "components/lead/LeadTable.tsx",
+    ];
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(FRONTEND_DIR, f), "utf8");
+      assert.doesNotMatch(src, /rel=["']noreferrer noopener["']/, `${f} should use rel="noopener noreferrer"`);
+    }
+  });
 });
