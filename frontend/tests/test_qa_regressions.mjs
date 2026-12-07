@@ -73,4 +73,9 @@ describe("QA Audit Regression Tests", () => {
       assert.doesNotMatch(src, /\bbackdrop-blur/, `${path.relative(FRONTEND_DIR, f)} must not use backdrop-blur`);
     }
   });
+
+  it("[UX] Public landing page uses neutral wording instead of internal provider 'WAHA'", () => {
+    const landingSrc = fs.readFileSync(path.join(FRONTEND_DIR, "app/page.tsx"), "utf8");
+    assert.doesNotMatch(landingSrc, /\bWAHA\b/i, "Landing page must not expose internal 'WAHA' wording");
+  });
 });

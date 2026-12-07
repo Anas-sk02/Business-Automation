@@ -425,7 +425,7 @@ export default function LandingPage() {
               <div className="space-y-1.5">
                 <b className="block text-sm font-bold text-[#10251a] font-head">Zero-ban WhatsApp dispatch</b>
                 <p className="text-xs text-[#4d5f54] leading-relaxed">
-                  Session-aware WAHA dispatch with daily quota limits, real-time connection health, and instant automatic STOP opt-out suppression.
+                  Session-aware WhatsApp dispatch with daily quota limits, real-time connection health, and instant automatic STOP opt-out suppression.
                 </p>
               </div>
             </div>
