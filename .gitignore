@@ -58,6 +58,7 @@ Thumbs.db
 *.pem
 *.key
 
-# Documentation
-docs/
+# Documentation & QA Reports (ignore only generated screenshots and large JSON artifacts)
+docs/qa/screenshots/
+docs/qa/*.json
 SignalForge AI-complete flow-overivew.txt
