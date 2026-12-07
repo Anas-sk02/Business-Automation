@@ -30,6 +30,8 @@ from backend.services.discovery import DiscoveryService
 
 logger = logging.getLogger("signalforge.whatsapp")
 
+TWILIO_COST_PER_MESSAGE_USD: float = 0.08
+
 OPT_OUT_FOOTER_HINTS: tuple[str, ...] = (
     "opt out",
     "opt-out",
@@ -105,6 +107,12 @@ class WhatsAppService:
         self._multi_session = (
             settings.WAHA_MULTI_SESSION if multi_session is None else multi_session
         )
+
+    @staticmethod
+    def compute_twilio_cost_inr() -> float:
+        """Compute per-message Twilio INR cost from TWILIO_COST_PER_MESSAGE_USD and USD_TO_INR_RATE."""
+        usd = float(settings.TWILIO_COST_PER_MESSAGE_USD or TWILIO_COST_PER_MESSAGE_USD)
+        return round(usd * settings.USD_TO_INR_RATE, 2)
 
     @staticmethod
     def format_waha_chat_id(phone: str) -> str:
@@ -486,9 +494,9 @@ class WhatsAppService:
                 res_json = {}
             wa_id = res_json.get("sid") or "twilio_ack"
 
-            # Log Twilio API cost (~$0.08 / ~₹6.88 per marketing conversation)
-            cost_usd = 0.08
-            cost_inr = round(cost_usd * settings.USD_TO_INR_RATE, 2)
+            # Log Twilio API cost using configured TWILIO_COST_PER_MESSAGE_USD
+            cost_usd = float(settings.TWILIO_COST_PER_MESSAGE_USD or TWILIO_COST_PER_MESSAGE_USD)
+            cost_inr = self.compute_twilio_cost_inr()
             try:
                 self._db.table("api_costs").insert({
                     "campaign_id": campaign_id,
@@ -624,7 +632,7 @@ class WhatsAppService:
         if self.provider == "twilio":
             max_budget = float(campaign.get("max_budget") or 0.0)
             spent_amount = float(campaign.get("spent_amount") or 0.0)
-            est_cost_inr = round(0.08 * settings.USD_TO_INR_RATE, 2)
+            est_cost_inr = self.compute_twilio_cost_inr()
             if max_budget > 0.0 and (spent_amount + est_cost_inr) > max_budget:
                 raise CampaignBudgetExceededError(
                     f"Campaign {campaign_id} budget limit (₹{max_budget:.2f}) reached (spent: ₹{spent_amount:.2f})"
@@ -726,7 +734,7 @@ class WhatsAppService:
                     campaign_id=campaign_id,
                     user_id=user_id,
                 )
-                cost_inr = round(0.08 * settings.USD_TO_INR_RATE, 2)
+                cost_inr = self.compute_twilio_cost_inr()
             else:
                 raise WhatsAppDeliveryError(f"Unsupported WhatsApp provider: {self.provider}")
         except Exception as exc:

@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     QUIET_HOURS_END: str = "09:00"
     USD_TO_INR_RATE: float = 86.0
     GOOGLE_PLACES_COST_PER_SEARCH_USD: float = 0.035
+    TWILIO_COST_PER_MESSAGE_USD: float = 0.08
 
     # Web & Server
     CORS_ORIGINS: str = "http://localhost:3000"

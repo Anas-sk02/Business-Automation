@@ -342,6 +342,8 @@ async def test_send_message_twilio_fallback_logs_cost(base_db):
     # api_costs record inserted
     assert len(base_db.costs_data) == 1
     assert base_db.costs_data[0]["service"] == "whatsapp_outreach"
+    assert base_db.costs_data[0]["cost_usd"] == settings.TWILIO_COST_PER_MESSAGE_USD
+    assert res.cost_inr == WhatsAppService.compute_twilio_cost_inr()
 
 
 @pytest.mark.anyio
