@@ -29,6 +29,9 @@ test.describe("Phase 2A: Public Routes, Auth Guards, Login & Signup", () => {
       expect(info.alt.trim().length, `Missing alt on ${info.src}`).toBeGreaterThan(0);
     }
 
+    // Reset scroll immediately back to top before clicking header anchor links (avoids smooth-scroll race)
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+
     // Check all internal links resolve cleanly (no 404)
     const hrefs = await page.evaluate(() =>
       Array.from(document.querySelectorAll("a[href^='/']"))
