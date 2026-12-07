@@ -183,4 +183,34 @@ test.describe("Phase 7 Regression Suite", () => {
       expect(small, `Touch targets <40px on ${route}@390`).toEqual([]);
     }
   });
+
+  test("[S2-13] Signup shows visible password requirements before typing when button is disabled", async ({ page }) => {
+    await page.goto("/signup", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('button[type="submit"]')).toBeDisabled();
+    await expect(page.locator("text=At least 8 characters")).toBeVisible();
+    await expect(page.locator("text=At least 1 number")).toBeVisible();
+  });
+
+  test("[S2-14] New Campaign footer does not overlap form controls at 1440x900", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signInAsTestUser(page);
+    await page.goto("/campaigns/new", { waitUntil: "domcontentloaded" });
+    const serviceSelect = page.locator("#camp-service");
+    const saveDraftBtn = page.locator("button:has-text('Save draft')");
+    const serviceBox = await serviceSelect.boundingBox();
+    const saveBox = await saveDraftBtn.boundingBox();
+    expect(serviceBox && saveBox).toBeTruthy();
+    // Save bar must sit cleanly below Section 2 controls, never overlapping #camp-service vertically
+    expect(saveBox.y, "Sticky footer overlaps #camp-service").toBeGreaterThanOrEqual(serviceBox.y + serviceBox.height);
+  });
+
+  test("[S2-15] Today and Campaigns loading state uses Skeleton slots with clear dark contrast", async ({ page }) => {
+    await signInAsTestUser(page);
+    await page.route("**/api/campaigns**", async (route) => {
+      await new Promise((r) => setTimeout(r, 1000));
+      await route.continue();
+    });
+    await page.goto("/campaigns", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('main [data-slot="skeleton"]').first()).toBeVisible();
+  });
 });

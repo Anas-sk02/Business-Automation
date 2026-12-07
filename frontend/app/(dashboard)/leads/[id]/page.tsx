@@ -645,7 +645,7 @@ function LeadDetailContent({
   const safeEmail = lead.email ? encodeURIComponent(lead.email.trim()) : "";
 
   return (
-    <div className="space-y-6 pb-20 lg:pb-0">
+    <div className="space-y-6 pb-24 lg:pb-6">
       {/* Breadcrumb Navigation */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-muted-foreground min-w-0">
         <Link href="/campaigns" className="hover:text-foreground transition-colors shrink-0">
@@ -1044,7 +1044,7 @@ function LeadDetailContent({
             <Button
               variant="default"
               size="sm"
-              className="shrink-0 h-9 text-xs"
+              className="shrink-0 h-10 sm:h-9 text-xs"
               onClick={() => {
                 if (nextStep.tab) {
                   setActiveTab(nextStep.tab);

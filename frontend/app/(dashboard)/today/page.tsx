@@ -13,6 +13,7 @@ import type {
   PipelineBoardResponse,
 } from "@/types";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, ArrowRight, AlertCircle, ExternalLink, RefreshCw } from "lucide-react";
 
 function getStatusBadge(status: CampaignStatus) {
@@ -261,13 +262,13 @@ export default function TodayPage() {
             {[1, 2, 3].map((i) => (
               <div key={i} className="flex items-center justify-between p-3.5">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-5 rounded-full bg-muted animate-pulse" />
+                  <Skeleton className="w-12 h-5 rounded-full" />
                   <div className="space-y-1">
-                    <div className="w-48 h-3.5 bg-muted rounded animate-pulse" />
-                    <div className="w-32 h-2.5 bg-muted/60 rounded animate-pulse" />
+                    <Skeleton className="w-48 h-3.5" />
+                    <Skeleton className="w-32 h-2.5" />
                   </div>
                 </div>
-                <div className="w-16 h-3 bg-muted rounded animate-pulse" />
+                <Skeleton className="w-16 h-3" />
               </div>
             ))}
           </div>
@@ -375,15 +376,15 @@ export default function TodayPage() {
         {isLoading ? (
           <div className="divide-y divide-border rounded-xl border border-border bg-card shadow-xs overflow-hidden">
             <div className="h-9 bg-muted/30 px-4 flex items-center justify-between">
-              <div className="w-24 h-3 bg-muted rounded animate-pulse" />
-              <div className="w-16 h-3 bg-muted rounded animate-pulse" />
-              <div className="w-12 h-3 bg-muted rounded animate-pulse" />
+              <Skeleton className="w-24 h-3" />
+              <Skeleton className="w-16 h-3" />
+              <Skeleton className="w-12 h-3" />
             </div>
             {[1, 2, 3].map((i) => (
               <div key={i} className="h-10 px-4 flex items-center justify-between">
-                <div className="w-36 h-3.5 bg-muted rounded animate-pulse" />
-                <div className="w-16 h-5 rounded-full bg-muted/80 animate-pulse" />
-                <div className="w-8 h-3.5 bg-muted rounded animate-pulse" />
+                <Skeleton className="w-36 h-3.5" />
+                <Skeleton className="w-16 h-5 rounded-full" />
+                <Skeleton className="w-8 h-3.5" />
               </div>
             ))}
           </div>

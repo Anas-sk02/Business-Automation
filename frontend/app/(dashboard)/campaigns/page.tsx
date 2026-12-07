@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import type { Campaign, PaginatedEnvelope, CampaignStatus } from "@/types";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, AlertCircle, RefreshCw } from "lucide-react";
 
 /**
@@ -163,12 +164,12 @@ export default function CampaignsPage() {
       {isLoading ? (
         <div className="rounded-md border border-border bg-card divide-y divide-border">
           <div className="h-11 bg-muted/40 px-4 flex items-center">
-            <div className="h-4 bg-muted rounded w-48 animate-pulse" />
+            <Skeleton className="h-4 w-48" />
           </div>
           {[1, 2, 3].map((i) => (
             <div key={i} className="h-11 px-4 flex items-center justify-between">
-              <div className="h-4 bg-muted rounded w-1/3 animate-pulse" />
-              <div className="h-4 bg-muted rounded w-20 animate-pulse" />
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-4 w-20" />
             </div>
           ))}
         </div>

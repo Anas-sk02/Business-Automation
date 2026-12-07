@@ -245,24 +245,22 @@ export default function SignupPage() {
               </button>
             </div>
 
-            {/* Password requirements indicators */}
-            {password.length > 0 && (
-              <div className="pt-2 space-y-1 text-xs">
-                <div className={`flex items-center gap-1.5 ${hasMinLength ? "text-[#0e9f6e]" : "text-[#68786e]"}`}>
-                  {hasMinLength ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-                  <span>At least 8 characters</span>
-                </div>
-                <div className={`flex items-center gap-1.5 ${hasNumber ? "text-[#0e9f6e]" : "text-[#68786e]"}`}>
-                  {hasNumber ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
-                  <span>At least 1 number</span>
-                </div>
+            {/* Password requirements indicators (visible anytime so disabled button reason is clear) */}
+            <div className="pt-2 space-y-1 text-xs">
+              <div className={`flex items-center gap-1.5 ${hasMinLength ? "text-[#087753] font-medium" : "text-[#52645a]"}`}>
+                {hasMinLength ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                <span>At least 8 characters</span>
               </div>
-            )}
+              <div className={`flex items-center gap-1.5 ${hasNumber ? "text-[#087753] font-medium" : "text-[#52645a]"}`}>
+                {hasNumber ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                <span>At least 1 number</span>
+              </div>
+            </div>
           </div>
 
           <Button
             type="submit"
-            className="w-full bg-[#087753] hover:bg-[#065c40] text-white font-semibold transition-colors"
+            className="w-full bg-[#087753] hover:bg-[#065c40] text-white font-semibold transition-colors disabled:bg-[#b8cec0] disabled:text-[#10251a] disabled:opacity-100"
             disabled={isLoading || !hasMinLength || !hasNumber}
           >
             {isLoading ? (
