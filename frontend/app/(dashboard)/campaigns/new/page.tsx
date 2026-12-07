@@ -258,11 +258,11 @@ export default function NewCampaignPage() {
               id="camp-industry"
               value={selectedIndustryId}
               onChange={(e) => handleIndustryChange(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
+              className="w-full h-10 sm:h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
             >
               {INDUSTRY_TEMPLATES.map((t) => (
                 <option key={t.id} value={t.id} className="bg-card text-foreground">
-                  {t.icon} {t.label}
+                  {t.label}
                 </option>
               ))}
             </select>
@@ -340,7 +340,7 @@ export default function NewCampaignPage() {
               id="camp-min-rating"
               value={minRating}
               onChange={(e) => setMinRating(parseFloat(e.target.value))}
-              className="w-full h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
+              className="w-full h-10 sm:h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
             >
               <option value="0.0" className="bg-card text-foreground">Any rating (0.0+)</option>
               <option value="3.0" className="bg-card text-foreground">3.0 stars and above</option>
@@ -370,7 +370,7 @@ export default function NewCampaignPage() {
               id="camp-service"
               value={serviceOffered}
               onChange={(e) => setServiceOffered(e.target.value)}
-              className="w-full h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
+              className="w-full h-10 sm:h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
             >
               {STANDARD_SERVICES.map((s) => (
                 <option key={s} value={s} className="bg-card text-foreground">

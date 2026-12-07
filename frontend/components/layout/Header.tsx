@@ -91,6 +91,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
     if (path === "/today" || path === "/") return "Today";
     if (path.startsWith("/campaigns/new")) return "New campaign";
     if (path.startsWith("/campaigns")) return "Campaigns";
+    if (path.startsWith("/leads")) return "Lead details";
     if (path.startsWith("/pipeline")) return "Pipeline";
     if (path.startsWith("/tasks")) return "Tasks";
     if (path.startsWith("/analytics")) return "Analytics";

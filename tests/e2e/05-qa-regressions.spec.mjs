@@ -226,4 +226,18 @@ test.describe("Phase 7 Regression Suite", () => {
     const todayMain = await page.locator("main").innerText();
     expect(todayMain).not.toContain("Adil Homeo Heart Care Centre • Adil Homeo Heart Care Centre");
   });
+
+  test("[S3-01][S3-02][S3-03] Zero route transition warnings, Lead details header title, and no emojis in industry select", async ({ page }) => {
+    await signInAsTestUser(page);
+    const monitors = attachRuntimeMonitors(page);
+
+    await page.goto("/campaigns/new", { waitUntil: "domcontentloaded" });
+    const firstOptionText = await page.locator("#camp-industry option").first().innerText();
+    expect(firstOptionText).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+
+    await page.goto("/leads/c0021c26-432f-426b-9623-9b6a52498157", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("header")).toContainText("Lead details");
+
+    expect(monitors.getReport().consoleWarnings).toEqual([]);
+  });
 });

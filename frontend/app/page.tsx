@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import {
   Sparkles,
   ArrowRight,
@@ -110,10 +111,13 @@ export default function LandingPage() {
         <div className="lg:col-span-6 relative h-[420px] sm:h-[490px] flex items-center justify-center">
           {/* Main Photo Card */}
           <div className="absolute right-0 top-[4%] w-[82%] h-[88%] rounded-[30px] overflow-hidden bg-[#e4efe7] shadow-[0_25px_65px_rgba(30,87,52,0.18)] rotate-1 border border-white/60">
-            <img
+            <Image
               src={ASSET.hero}
               alt="Welcoming modern clinic"
-              className="w-full h-full object-cover"
+              fill
+              priority
+              sizes="(max-width: 1024px) 90vw, 45vw"
+              className="object-cover"
             />
           </div>
 
@@ -370,10 +374,12 @@ export default function LandingPage() {
                 key={card.title}
                 className="group relative h-[270px] rounded-[17px] overflow-hidden shadow-[0_12px_28px_rgba(35,71,48,0.1)]"
               >
-                <img
+                <Image
                   src={card.img}
                   alt={card.title}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  fill
+                  sizes="(max-width: 640px) 100vw, 33vw"
+                  className="object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#081e12]/85 via-transparent to-transparent" />
                 <div className="absolute left-4 bottom-4 text-white z-10">

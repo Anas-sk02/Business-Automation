@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import Image from "next/image";
 import { api } from "@/lib/api";
 import type { WhatsAppSessionStatus, WhatsAppSessionQRResponse, ResponseEnvelope } from "@/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -281,9 +282,12 @@ export function WhatsAppConnection() {
                 <div className="flex flex-col sm:flex-row items-center gap-6 p-6 rounded-lg border border-border bg-muted/20">
                   {/* QR Image Box */}
                   <div className="p-3 bg-white rounded-xl shadow-sm border border-border/80 shrink-0">
-                    <img
+                    <Image
                       src={qrCode}
                       alt="Scan WhatsApp QR Code"
+                      width={224}
+                      height={224}
+                      unoptimized
                       className="w-56 h-56 object-contain"
                     />
                   </div>
