@@ -730,12 +730,14 @@ export interface WhatsAppSessionStatus {
   connected: boolean;
   phone_number?: string | null;
   push_name?: string | null;
+  single_session_mode?: boolean;
 }
 
 export interface WhatsAppSessionQRResponse {
   session_name: string;
   qr_code?: string | null;
   status: string;
+  single_session_mode?: boolean;
 }
 
 

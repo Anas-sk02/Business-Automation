@@ -430,19 +430,54 @@ def test_get_user_session_name_deterministic_and_sanitized():
 
 @pytest.mark.anyio
 async def test_get_session_status_strict_tenant_isolation(base_db):
-    """Verify 404 on user session returns NOT_CONNECTED and does NOT leak default session."""
+    """Verify 404 on user session in multi-session mode returns NOT_CONNECTED and does NOT leak default session."""
     mock_client = AsyncMock(spec=httpx.AsyncClient)
     mock_resp = MagicMock(spec=httpx.Response)
     mock_resp.status_code = 404
     mock_client.get.return_value = mock_resp
 
-    service = WhatsAppService(db_client=base_db, http_client=mock_client)
+    service = WhatsAppService(db_client=base_db, http_client=mock_client, multi_session=True)
     status = await service.get_session_status("user_tenant_b")
 
     assert status["session_name"] == "user_user_tenant_b"
     assert status["status"] == "NOT_CONNECTED"
     assert status["connected"] is False
     assert status["phone_number"] is None
+    assert status["single_session_mode"] is False
+
+
+@pytest.mark.anyio
+async def test_waha_core_single_session_limit_and_422_fallback(base_db):
+    """Verify WAHA Core uses 'default' session by default and falls back on 422 Core error."""
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    resp_working = MagicMock(spec=httpx.Response)
+    resp_working.status_code = 200
+    resp_working.json.return_value = {"status": "WORKING", "me": {"id": "919822012345@c.us"}}
+    mock_client.get.return_value = resp_working
+
+    # 1. Default Core mode resolves to 'default' session
+    core_service = WhatsAppService(db_client=base_db, http_client=mock_client)
+    core_status = await core_service.get_session_status("tenant-1")
+    assert core_status["session_name"] == "default"
+    assert core_status["single_session_mode"] is True
+
+    # 2. If multi_session=True hits WAHA Core 422 "support only 'default' session", fallback gracefully
+    resp_404 = MagicMock(spec=httpx.Response)
+    resp_404.status_code = 404
+    resp_core_err = MagicMock(spec=httpx.Response)
+    resp_core_err.status_code = 422
+    resp_core_err.text = '{"message": "WAHA Core support only \'default\' session"}'
+    resp_default_ok = MagicMock(spec=httpx.Response)
+    resp_default_ok.status_code = 200
+    resp_default_ok.json.return_value = {"status": "SCAN_QR_CODE"}
+
+    mock_client.get.side_effect = [resp_404, resp_404, resp_default_ok]
+    mock_client.post.side_effect = [resp_core_err, resp_default_ok]
+
+    plus_fallback = WhatsAppService(db_client=base_db, http_client=mock_client, multi_session=True)
+    started = await plus_fallback.start_session("tenant-1")
+    assert started["session_name"] == "default"
+    assert started["single_session_mode"] is True
 
 
 @pytest.mark.anyio

@@ -316,14 +316,15 @@ async def get_whatsapp_session_status(
     except Exception as exc:
         logger.error(f"Error fetching WhatsApp session status for user {user_id}: {exc}", exc_info=True)
         try:
-            fallback_name = svc.get_user_session_name(user_id)
+            fallback_name = svc.resolve_session_name(user_id)
         except Exception:
-            fallback_name = "user_unknown"
+            fallback_name = "default"
         return {
             "data": WhatsAppSessionStatus(
                 session_name=fallback_name,
                 status="SERVICE_UNAVAILABLE",
                 connected=False,
+                single_session_mode=(fallback_name == "default"),
             ),
             "message": "WhatsApp service is currently offline or unreachable",
         }
@@ -372,15 +373,16 @@ async def get_whatsapp_qr_code(
     user_id = user["id"]
 
     try:
-        session_name = svc.get_user_session_name(user_id)
-        qr_code = await svc.get_session_qr(user_id)
         status_info = await svc.get_session_status(user_id)
+        session_name = status_info.get("session_name") or svc.resolve_session_name(user_id)
+        qr_code = await svc.get_session_qr(user_id, session_override=session_name)
 
         return {
             "data": WhatsAppSessionQRResponse(
                 session_name=session_name,
                 qr_code=qr_code,
                 status=status_info.get("status", "SCAN_QR_CODE"),
+                single_session_mode=status_info.get("single_session_mode", False),
             ),
             "message": "QR code retrieved successfully" if qr_code else "QR code not yet available. Please wait a moment.",
         }
@@ -407,7 +409,8 @@ async def logout_whatsapp_session(
     user_id = user["id"]
 
     try:
-        success = await svc.logout_session(user_id)
+        resolved_session = svc.resolve_session_name(user_id)
+        success = await svc.logout_session(user_id, session_override=resolved_session)
         # Clear whatsapp_number from profile
         try:
             db.table("profiles").update({"whatsapp_number": ""}).eq("id", user_id).execute()
@@ -415,7 +418,7 @@ async def logout_whatsapp_session(
             pass
 
         return {
-            "data": {"success": success, "session_name": svc.get_user_session_name(user_id)},
+            "data": {"success": success, "session_name": resolved_session},
             "message": "WhatsApp session disconnected successfully",
         }
     except Exception as exc:

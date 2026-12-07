@@ -86,11 +86,15 @@ class WhatsAppService:
         db_client: Any = None,
         http_client: Optional[httpx.AsyncClient] = None,
         provider: Optional[str] = None,
+        multi_session: Optional[bool] = None,
     ) -> None:
         """Initialize WhatsAppService with optional dependency injection."""
         self._db = db_client or get_supabase_client()
         self._http = http_client
         self.provider = (provider or settings.WHATSAPP_PROVIDER).lower()
+        self._multi_session = (
+            settings.WAHA_MULTI_SESSION if multi_session is None else multi_session
+        )
 
     @staticmethod
     def format_waha_chat_id(phone: str) -> str:
@@ -188,12 +192,20 @@ class WhatsAppService:
             raise ValueError(f"Invalid user_id for session derivation: {user_id}")
         return f"user_{clean_id}"
 
-    async def get_session_status(self, user_id: str) -> Dict[str, Any]:
-        """Fetch real-time WAHA session status for an authenticated user.
+    def resolve_session_name(self, user_id: str) -> str:
+        """Resolve WAHA session name respecting WAHA Core single-session ('default') limit."""
+        if not self._multi_session:
+            return "default"
+        return self.get_user_session_name(user_id)
 
-        Strictly tenant-isolated: never leaks or falls back to 'default' session for other users.
-        """
-        session_name = self.get_user_session_name(user_id)
+    async def get_session_status(
+        self,
+        user_id: str,
+        session_override: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Fetch real-time WAHA session status for an authenticated user."""
+        session_name = session_override or self.resolve_session_name(user_id)
+        single_session_mode = (not self._multi_session) or (session_name == "default")
         base_url = settings.WAHA_BASE_URL.rstrip("/")
         headers = {"Content-Type": "application/json"}
         if settings.WAHA_API_KEY:
@@ -201,7 +213,6 @@ class WhatsAppService:
 
         async def _probe(client: httpx.AsyncClient) -> Dict[str, Any]:
             try:
-                # 1. Probe user's specific isolated session
                 resp = await client.get(f"{base_url}/api/sessions/{session_name}", headers=headers, timeout=5.0)
                 if resp.status_code == 200:
                     data = resp.json()
@@ -215,6 +226,7 @@ class WhatsAppService:
                         "connected": (status_val == "WORKING"),
                         "phone_number": phone,
                         "push_name": push_name,
+                        "single_session_mode": single_session_mode,
                     }
                 elif resp.status_code == 404:
                     return {
@@ -223,6 +235,7 @@ class WhatsAppService:
                         "connected": False,
                         "phone_number": None,
                         "push_name": None,
+                        "single_session_mode": single_session_mode,
                     }
                 else:
                     return {
@@ -231,6 +244,7 @@ class WhatsAppService:
                         "connected": False,
                         "phone_number": None,
                         "push_name": None,
+                        "single_session_mode": single_session_mode,
                     }
             except Exception as exc:
                 logger.warning(f"WAHA session probe error for user {user_id}: {exc}")
@@ -240,6 +254,7 @@ class WhatsAppService:
                     "connected": False,
                     "phone_number": None,
                     "push_name": None,
+                    "single_session_mode": single_session_mode,
                 }
 
         if self._http:
@@ -249,44 +264,56 @@ class WhatsAppService:
                 return await _probe(client)
 
     async def start_session(self, user_id: str) -> Dict[str, Any]:
-        """Start or create an isolated WAHA session for the user."""
-        session_name = self.get_user_session_name(user_id)
+        """Start or create WAHA session, falling back safely to 'default' on WAHA Core."""
+        session_name = self.resolve_session_name(user_id)
         base_url = settings.WAHA_BASE_URL.rstrip("/")
         headers = {"Content-Type": "application/json"}
         if settings.WAHA_API_KEY:
             headers["X-Api-Key"] = settings.WAHA_API_KEY
 
-        async def _start(client: httpx.AsyncClient) -> Dict[str, Any]:
-            try:
-                # 1. Check if session already exists in WAHA
-                check_resp = await client.get(
-                    f"{base_url}/api/sessions/{session_name}",
+        async def _ensure_session(client: httpx.AsyncClient, target_name: str) -> Optional[httpx.Response]:
+            check_resp = await client.get(
+                f"{base_url}/api/sessions/{target_name}",
+                headers=headers,
+                timeout=5.0,
+            )
+            if check_resp.status_code == 200:
+                curr_data = check_resp.json()
+                if curr_data.get("status") == "WORKING":
+                    return check_resp
+                return await client.post(
+                    f"{base_url}/api/sessions/{target_name}/restart",
                     headers=headers,
-                    timeout=5.0,
+                    timeout=10.0,
                 )
-                if check_resp.status_code == 200:
-                    curr_data = check_resp.json()
-                    curr_status = curr_data.get("status")
-                    if curr_status == "WORKING":
-                        return await self.get_session_status(user_id)
-                    # If failed, stopped, or stuck in old handshake, restart cleanly for a fresh QR
-                    await client.post(
-                        f"{base_url}/api/sessions/{session_name}/restart",
-                        headers=headers,
-                        timeout=10.0,
-                    )
-                else:
-                    # 2. Session does not exist yet -> create it fresh
-                    await client.post(
-                        f"{base_url}/api/sessions",
-                        headers=headers,
-                        json={"name": session_name, "start": True},
-                        timeout=10.0,
-                    )
-            except Exception as exc:
-                logger.warning(f"Error starting WAHA session {session_name}: {exc}")
+            return await client.post(
+                f"{base_url}/api/sessions",
+                headers=headers,
+                json={"name": target_name, "start": True},
+                timeout=10.0,
+            )
 
-            return await self.get_session_status(user_id)
+        async def _start(client: httpx.AsyncClient) -> Dict[str, Any]:
+            active_session = session_name
+            try:
+                resp = await _ensure_session(client, session_name)
+                if (
+                    resp is not None
+                    and session_name != "default"
+                    and resp.status_code in (400, 422)
+                ):
+                    err_text = (resp.text or "").lower()
+                    if "default" in err_text or "core" in err_text:
+                        logger.warning(
+                            "WAHA Core single-session limit reached for %s; falling back to 'default' session.",
+                            session_name,
+                        )
+                        active_session = "default"
+                        await _ensure_session(client, "default")
+            except Exception as exc:
+                logger.warning(f"Error starting WAHA session {active_session}: {exc}")
+
+            return await self.get_session_status(user_id, session_override=active_session)
 
         if self._http:
             return await _start(self._http)
@@ -294,9 +321,13 @@ class WhatsAppService:
             async with httpx.AsyncClient() as client:
                 return await _start(client)
 
-    async def get_session_qr(self, user_id: str) -> Optional[str]:
+    async def get_session_qr(
+        self,
+        user_id: str,
+        session_override: Optional[str] = None,
+    ) -> Optional[str]:
         """Fetch QR code as base64 data URL for display in frontend."""
-        session_name = self.get_user_session_name(user_id)
+        session_name = session_override or self.resolve_session_name(user_id)
         base_url = settings.WAHA_BASE_URL.rstrip("/")
         headers = {}
         if settings.WAHA_API_KEY:
@@ -326,9 +357,13 @@ class WhatsAppService:
             async with httpx.AsyncClient() as client:
                 return await _fetch_qr(client)
 
-    async def logout_session(self, user_id: str) -> bool:
+    async def logout_session(
+        self,
+        user_id: str,
+        session_override: Optional[str] = None,
+    ) -> bool:
         """Disconnect and stop user's WAHA session."""
-        session_name = self.get_user_session_name(user_id)
+        session_name = session_override or self.resolve_session_name(user_id)
         base_url = settings.WAHA_BASE_URL.rstrip("/")
         headers = {"Content-Type": "application/json"}
         if settings.WAHA_API_KEY:
@@ -338,10 +373,11 @@ class WhatsAppService:
             try:
                 await client.post(f"{base_url}/api/sessions/{session_name}/logout", headers=headers, timeout=10.0)
                 await client.post(f"{base_url}/api/sessions/{session_name}/stop", headers=headers, timeout=10.0)
-                try:
-                    await client.delete(f"{base_url}/api/sessions/{session_name}", headers=headers, timeout=10.0)
-                except Exception:
-                    pass
+                if session_name != "default":
+                    try:
+                        await client.delete(f"{base_url}/api/sessions/{session_name}", headers=headers, timeout=10.0)
+                    except Exception:
+                        pass
                 return True
             except Exception as exc:
                 logger.warning(f"Error logging out WAHA session {session_name}: {exc}")

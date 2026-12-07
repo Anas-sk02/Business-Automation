@@ -269,7 +269,15 @@ export function WhatsAppConnection() {
               <div className="pt-2 border-t border-border/60 flex items-center gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 text-primary shrink-0" />
                 <span>
-                  Tenant session <code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{session?.session_name}</code> is active. Your outreach is fully isolated from other users.
+                  {session?.single_session_mode ? (
+                    <>
+                      WAHA Core single-session mode (<code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{session?.session_name}</code>) is active. Multi-user isolation requires WAHA Plus or Twilio.
+                    </>
+                  ) : (
+                    <>
+                      Tenant session <code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{session?.session_name}</code> is active. Your outreach is fully isolated from other users.
+                    </>
+                  )}
                 </span>
               </div>
             </div>
