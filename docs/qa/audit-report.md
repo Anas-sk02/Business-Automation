@@ -10,14 +10,14 @@
 
 | Category / Severity | Count | Status |
 | --- | ---: | --- |
-| **S0** (Security / crash / core flow blocker) | **3** | **2 FIXED**, **1 PARTIAL** (`DEC-01`) |
+| **S0** (Security / crash / core flow blocker) | **3** | **3 FIXED** (`DEC-01`–`DEC-02`) |
 | **S1** (Broken feature / wrong data / lint / hydration) | **9** | **8 FIXED**, **1 PARTIAL** (`S1-09`) |
 | **S2** (UI/UX defect / accessibility / responsive / format) | **18** | **18 FIXED** |
 | **S3** (Polish / performance / minor consistency) | **7** | **7 FIXED** |
-| **Total Fix Findings (`S0`–`S3`)** | **37** | **35 FIXED, 2 PARTIAL** |
+| **Total Fix Findings (`S0`–`S3`)** | **37** | **36 FIXED, 1 PARTIAL** |
 | **DESIGN DEVIATIONS** (vs `docs/UI-UX.md`, ask user) | **6** | CONFIRMED KEPT (`DEV-01`–`DEV-06`) |
 | **FAKE FEATURES** (no real backend backing) | **4** | **3 FIXED (`FAKE-01`, `FAKE-02`, `FAKE-03`)**, **1 DEV (`DEV-03`)** |
-| **NEEDS-DECISION** (requires product choice) | **6** | **5 RESOLVED (`DEC-02`–`DEC-06`), 1 PENDING (`DEC-01`)** |
+| **NEEDS-DECISION** (requires product choice) | **6** | **6 RESOLVED (`DEC-01`–`DEC-06`)** |
 | **Untestable / Missing Tools** | **5** | ENVIRONMENT-GATED |
 
 ### Phase 8 Final Verification Snapshot (After Final Edit `9e2ab78` / `bcc20db`)
@@ -56,7 +56,7 @@
 
 | ID | Severity | Page / Area | What is wrong | Steps to reproduce | Evidence | Expected behavior | File & line | Proposed fix | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **S0-01** | S0 | Dependencies / Build Security | `npm audit --audit-level=moderate` reports **12 vulnerabilities (1 critical: `cross-spawn`, 11 moderate: `minimatch`, `next@16.4.3`)**, and Next.js build emits `SecurityFatalError` / security upgrade notice for `next@16.4.3` (Cookie exposure, cache poisoning, SVG bypass). | Run `npm --prefix frontend audit --audit-level=moderate` or `npm --prefix frontend run build`. | `npm audit`: `12 vulnerabilities (1 critical, 11 moderate)`; `cross-spawn 7.0.0-7.1.0` critical. | Zero critical vulnerabilities; non-breaking patches applied (`next` upgrade requires explicit user confirmation — see `DEC-01`). | `frontend/package.json:21`, `frontend/package-lock.json` | Run `npm audit fix` for non-breaking fixes (`cross-spawn`, etc.), and ask user whether to run Next.js security upgrade (`DEC-01`). | PARTIAL (0 critical, 11 moderate fixed; `next` pending DEC-01) |
+| **S0-01** | S0 | Dependencies / Build Security | `npm audit --audit-level=moderate` reports **12 vulnerabilities (1 critical: `cross-spawn`, 11 moderate: `minimatch`, `next@16.4.3`)**, and Next.js build emits `SecurityFatalError` / security upgrade notice for `next@16.4.3` (Cookie exposure, cache poisoning, SVG bypass). | Run `npm --prefix frontend audit --audit-level=moderate` or `npm --prefix frontend run build`. | `npm audit`: `12 vulnerabilities (1 critical, 11 moderate)`; `cross-spawn 7.0.0-7.1.0` critical. | Zero critical vulnerabilities; non-breaking patches applied (`next` upgrade requires explicit user confirmation — see `DEC-01`). | `frontend/package.json:21`, `frontend/package-lock.json` | Upgraded `next` and `eslint-config-next` from `16.4.3` to `16.5.1` (`2ba89a4`), enabled `experimental.agentUpgrade: "security"`, verified `0` vulnerabilities via `npm audit`. | FIXED |
 | **S0-02** | S0 | Auth Callback (`/auth/callback`) | After email confirmation or OAuth code exchange, default redirect path `rawNext` falls back to `"/"` (public landing page) instead of `"/today"` (authenticated dashboard), dropping signed-in users back onto the marketing homepage. | Complete email verification / OAuth callback without `?next=...` query parameter; observe redirect target. | `frontend/app/auth/callback/route.ts:11,17` sets `const rawNext = requestUrl.searchParams.get("next") \|\| "/";` | Verified signed-in users land directly on `/today`. | `frontend/app/auth/callback/route.ts:11-26` | Change default fallback from `"/"` to `"/today"` (while preserving safe-relative `next` validation). | FIXED |
 | **S0-03** | S0 | Auth / `/forgot-password` (`login/page.tsx` & `middleware.ts`) | Login screen shows a visible `"Forgot password?"` link pointing to `/forgot-password`, which does not exist in `frontend/app/` AND is not in `middleware.ts` `isAuthPage`. Logged-out users clicking it are silently bounced back to `/login?redirectedFrom=%2Fforgot-password`; logged-in visits hit Next.js 404. | Visit `/login`, click `"Forgot password?"`. | `frontend/app/(auth)/login/page.tsx:138-143`, `frontend/middleware.ts:56,66`. | Either provide a working `/forgot-password` reset flow (via Supabase `resetPasswordForEmail`) and allow it in `middleware.ts` `isAuthPage`, or remove the dead link if deferred (`DEC-02`). | `frontend/app/(auth)/login/page.tsx:138-143`, `frontend/middleware.ts:56` | Implemented `/forgot-password` (Supabase `resetPasswordForEmail`) + `/reset-password` (`updateUser`) and allowed both in `middleware.ts`. | FIXED |
 
@@ -145,7 +145,7 @@ Per ground rules: *do NOT revert the redesign silently; list every difference fr
 
 ## 8. NEEDS-DECISION Items (Ask User At End of Session — Do Not Guess)
 
-- **DEC-01 (Next.js Security Upgrade):** `npm audit` flags moderate advisories on `next@16.4.3` (fix is `next@16.5.0`, major/minor bump outside semver range). Should I run the Next.js upgrade (`npm audit fix --force` / Next upgrade in checkout or worktree)? (`npm audit fix` for `cross-spawn` will be checked safely).
+- **DEC-01 (Next.js Security Upgrade) — RESOLVED:** Upgraded `next` and `eslint-config-next` from `16.4.3` to `16.5.1` (`2ba89a4`) and enabled `experimental.agentUpgrade: "security"` in `frontend/next.config.ts`; `npm audit --audit-level=moderate` reports `0 vulnerabilities` (`S0-01 FIXED`).
 - **DEC-02 (`Forgot password?` on `/login`) — RESOLVED:** Implemented real Supabase `/forgot-password` (`resetPasswordForEmail`) and `/reset-password` (`updateUser`) flow and allowed both routes in `middleware.ts` (`S0-03 FIXED`).
 - **DEC-03 (Header `"WAHA Active"` & `"Today 18 / 50"` pills) — RESOLVED:** Wired Header pills to live `GET /api/whatsapp/session/status` (`connected`, `status`, `daily_sent_count`, `daily_send_limit`) with links to `/settings?tab=whatsapp` and `/analytics` (`S1-02` / `FAKE-01 FIXED`).
 - **DEC-04 (`/templates` page with static `DEFAULT_TEMPLATES`) — RESOLVED:** Wired `/templates` to live `GET /api/whatsapp/session/status` provider mode (`waha` vs `twilio`) and replaced fake approval statuses and hardcoded dates with transparent built-in playbooks (`S1-04` / `FAKE-02 FIXED`).
