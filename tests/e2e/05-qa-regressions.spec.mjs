@@ -240,4 +240,49 @@ test.describe("Phase 7 Regression Suite", () => {
 
     expect(monitors.getReport().consoleWarnings).toEqual([]);
   });
+
+  test("[S0-03][DEC-02] Forgot password and Reset password routes work cleanly with zero a11y violations", async ({ page }) => {
+    const monitors = attachRuntimeMonitors(page);
+    await page.goto("/login", { waitUntil: "networkidle" });
+    await page.click('a[href="/forgot-password"]');
+    await page.waitForURL("**/forgot-password");
+    await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+    await expect(page.locator("main h1:visible")).toHaveCount(1);
+
+    // Inline email validation
+    await page.fill("#reset-email", "not-an-email");
+    await page.click('button[type="submit"]');
+    await expect(page.locator('main [role="alert"]:visible')).toContainText("valid email address");
+
+    // Devanagari email doesn't crash and gets clear validation
+    await page.fill("#reset-email", "श्रीराम");
+    await page.click('button[type="submit"]');
+    await expect(page.locator('main [role="alert"]:visible')).toBeVisible();
+
+    // Intercept Supabase /auth/v1/recover cleanly without sending real spam emails
+    let recoverCalledWith = null;
+    await page.route("**/auth/v1/recover**", async (route) => {
+      recoverCalledWith = route.request().postDataJSON();
+      await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    });
+
+    await page.fill("#reset-email", "doctor@example.com");
+    await page.click('button[type="submit"]');
+    await expect(page.locator("main h1:visible")).toHaveText("Check your email");
+    expect(recoverCalledWith?.email).toBe("doctor@example.com");
+
+    // Zero serious/critical axe-core violations on /forgot-password
+    const forgotAxe = await new AxeBuilder({ page }).analyze();
+    expect(forgotAxe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
+
+    // /reset-password direct visit without session shows clear recovery prompt & zero axe violations
+    await page.goto("/reset-password", { waitUntil: "networkidle" });
+    await expect(page.locator("main h1:visible")).toContainText("Reset link expired or missing");
+    await expect(page.locator('a[href="/forgot-password"]')).toBeVisible();
+    const resetAxe = await new AxeBuilder({ page }).analyze();
+    expect(resetAxe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
+
+    expect(monitors.getReport().consoleErrors).toEqual([]);
+    expect(monitors.getReport().pageErrors).toEqual([]);
+  });
 });

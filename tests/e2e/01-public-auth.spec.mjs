@@ -105,11 +105,11 @@ test.describe("Phase 2A: Public Routes, Auth Guards, Login & Signup", () => {
     await page.fill("#password", "पासवर्ड123");
     await expect(page.locator("#email")).toBeVisible();
 
-    // Check Forgot password? link destination (detect 404)
+    // Check Forgot password? link destination renders /forgot-password (does not 404 or redirect to /login)
     const forgotHref = await page.locator('a[href="/forgot-password"]').getAttribute("href");
     expect(forgotHref).toBe("/forgot-password");
-    const forgotRes = await page.request.get("/forgot-password");
-    expect(forgotRes.status(), "Forgot password route returned 404").toBe(200);
+    const forgotRes = await page.request.get("/forgot-password", { maxRedirects: 0 });
+    expect(forgotRes.status(), "Forgot password route should serve 200 directly").toBe(200);
 
     // Real sign-in + double-click safety -> redirects directly to /today in light mode
     await page.fill("#email", TEST_EMAIL);

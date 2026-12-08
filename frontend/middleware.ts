@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Next.js Edge Middleware:
  * 1. Refreshes the user's Supabase session cookie on every incoming request.
- * 2. Public pages: / (Landing Page), /landing, /login, /signup, /auth/callback.
+ * 2. Public pages: / (Landing Page), /landing, /login, /signup, /forgot-password, /reset-password, /auth/callback.
  * 3. Enforces route protection: unauthenticated requests to protected dashboard routes are redirected to /login.
  * 4. Prevents authenticated users from accessing /login or /signup (redirects to /today).
  */
@@ -53,12 +53,16 @@ export async function middleware(request: NextRequest) {
   }
 
   const pathname = request.nextUrl.pathname;
-  const isAuthPage = pathname.startsWith("/login") || pathname.startsWith("/signup");
+  const isAuthPage =
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/signup") ||
+    pathname.startsWith("/forgot-password");
+  const isResetPasswordPage = pathname.startsWith("/reset-password");
   const isAuthCallback = pathname.startsWith("/auth/callback");
   const isLandingPage = pathname === "/" || pathname === "/landing";
 
-  // Allow auth callbacks without redirection
-  if (isAuthCallback) {
+  // Allow auth callbacks and password reset completion page without bouncing to /today
+  if (isAuthCallback || isResetPasswordPage) {
     return response;
   }
 
