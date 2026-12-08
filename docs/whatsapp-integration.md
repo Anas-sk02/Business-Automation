@@ -42,7 +42,7 @@ docker run -d --name waha -p 127.0.0.1:3001:3000 -v waha_data:/app/.sessions `
 ```
 
 > **Security Note:** Never bind `-p 3001:3000` publicly without a firewall/reverse proxy, never commit real `WAHA_API_KEY` / passwords, and match `WAHA_API_KEY` in `backend/.env`.
-> **WAHA Core Limit:** Free `devlikeapro/waha` (Core) supports only a single `"default"` session (`WAHA_MULTI_SESSION=false`). Multi-tenant `user_{uuid}` sessions require WAHA Plus (`WAHA_MULTI_SESSION=true`) or Twilio.
+> **Multi-User Isolation:** `devlikeapro/waha` (`>= 2026.6.1`) includes unlimited multi-session support for free (`WAHA_MULTI_SESSION=true`, default), giving every account its own isolated `user_{uuid}` QR session and reply routing. Set `WAHA_MULTI_SESSION=false` only if running a legacy WAHA Core (`< 2026.6.1`) container limited to `"default"`.
 
 ### 2.2 Pairing WhatsApp Account via QR Code
 

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     WHATSAPP_PROVIDER: str = "waha"
     WAHA_BASE_URL: str = "http://127.0.0.1:3001"
     WAHA_API_KEY: str = ""
-    WAHA_MULTI_SESSION: bool = False
+    WAHA_MULTI_SESSION: bool = True
     WEBHOOK_SECRET: str = ""
     WHATSAPP_ACCOUNT_SID: str = ""
     WHATSAPP_AUTH_TOKEN: str = ""

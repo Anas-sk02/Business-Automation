@@ -12,7 +12,7 @@ follow-ups, and generates actionable sales tasks conforming to:
 from datetime import datetime, timezone
 import logging
 import re
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Set, Tuple
 
 from backend.database import get_supabase_client
 from backend.models.whatsapp import (
@@ -158,11 +158,17 @@ class WebhookProcessorService:
             phone = self.extract_phone_digits(from_raw)
             body = inner.get("body") or payload.get("body") or ""
             msg_id = str(inner.get("id") or payload.get("id") or "")
+            waha_session = payload.get("session") or inner.get("session")
 
             if not phone or not msg_id:
                 return WebhookProcessResult(event_type="invalid_message", status="missing_fields")
 
-            return await self.process_inbound_message(phone=phone, body=body, wa_message_id=msg_id)
+            return await self.process_inbound_message(
+                phone=phone,
+                body=body,
+                wa_message_id=msg_id,
+                waha_session=waha_session,
+            )
 
         return WebhookProcessResult(event_type=f"unhandled_{event}", status="ignored")
 
@@ -195,11 +201,36 @@ class WebhookProcessorService:
 
         return WebhookProcessResult(event_type="twilio_unhandled", status="ignored")
 
+    def _resolve_session_campaign_ids(self, waha_session: Optional[str]) -> Optional[Set[str]]:
+        """Resolve allowed campaign IDs for a multi-tenant WAHA session name.
+
+        Returns None when session is absent or 'default' (single-session / Twilio fallback).
+        Returns a set of matching campaign IDs when waha_session identifies a specific tenant session.
+        """
+        if not waha_session or not isinstance(waha_session, str) or waha_session == "default":
+            return None
+
+        from backend.services.whatsapp import WhatsAppService
+
+        camps_res = self._db.table("campaigns").select("id, user_id").execute()
+        scoped_ids: Set[str] = set()
+        for c in (camps_res.data or []):
+            uid = c.get("user_id")
+            if not uid:
+                continue
+            try:
+                if WhatsAppService.get_user_session_name(str(uid)) == waha_session and c.get("id"):
+                    scoped_ids.add(c["id"])
+            except ValueError:
+                continue
+        return scoped_ids
+
     async def process_inbound_message(
         self,
         phone: str,
         body: str,
         wa_message_id: str,
+        waha_session: Optional[str] = None,
     ) -> WebhookProcessResult:
         """Process inbound prospect reply: deduplication, classification, stage update, tasks."""
         # 1. Deduplication / Idempotency check per CLAUDE.md
@@ -218,24 +249,45 @@ class WebhookProcessorService:
                 is_duplicate=True,
             )
 
-        # 2. Resolve target lead and campaign
+        # 2. Resolve target lead and campaign (strictly scoped by WAHA session when present)
         normalized_phone = DiscoveryService.normalize_phone(phone) or phone
+        scoped_campaign_ids = self._resolve_session_campaign_ids(waha_session)
+
+        if scoped_campaign_ids is not None and not scoped_campaign_ids:
+            logger.warning(
+                f"Inbound reply on WAHA session '{waha_session}' from {normalized_phone} matched no tenant campaigns"
+            )
+            return WebhookProcessResult(
+                event_type="inbound_unknown_sender",
+                wa_message_id=wa_message_id,
+                status="unknown_lead",
+            )
 
         # Prefer matching by most recent outbound message sent to this phone (preserves exact campaign context)
-        recent_out = (
+        recent_query = (
             self._db.table("whatsapp_messages")
             .select("lead_id, campaign_id")
             .eq("to_number", normalized_phone)
             .eq("direction", MessageDirection.OUTBOUND.value)
             .order("sent_at", desc=True)
-            .limit(1)
-            .execute()
         )
+        if scoped_campaign_ids is None:
+            recent_query = recent_query.limit(1)
+        recent_out = recent_query.execute()
 
-        lead_id = recent_out.data[0].get("lead_id") if (recent_out.data and len(recent_out.data) > 0) else None
+        lead_id = None
+        for msg_row in (recent_out.data or []):
+            if scoped_campaign_ids is None or msg_row.get("campaign_id") in scoped_campaign_ids:
+                lead_id = msg_row.get("lead_id")
+                break
 
         if lead_id:
             lead_res = self._db.table("leads").select("*").eq("id", lead_id).execute()
+            matched_leads = [
+                row
+                for row in (lead_res.data or [])
+                if scoped_campaign_ids is None or row.get("campaign_id") in scoped_campaign_ids
+            ]
         else:
             lead_res = (
                 self._db.table("leads")
@@ -244,8 +296,13 @@ class WebhookProcessorService:
                 .order("last_contacted_at", desc=True)
                 .execute()
             )
+            matched_leads = [
+                row
+                for row in (lead_res.data or [])
+                if scoped_campaign_ids is None or row.get("campaign_id") in scoped_campaign_ids
+            ]
 
-        if not lead_res.data:
+        if not matched_leads:
             logger.warning(f"Inbound reply received from unknown number {normalized_phone}")
             return WebhookProcessResult(
                 event_type="inbound_unknown_sender",
@@ -253,7 +310,7 @@ class WebhookProcessorService:
                 status="unknown_lead",
             )
 
-        lead = lead_res.data[0]
+        lead = matched_leads[0]
         lead_id = lead["id"]
         campaign_id = lead["campaign_id"]
 
@@ -377,15 +434,21 @@ class WebhookProcessorService:
                         "pipeline_stage": "opted_out",
                     }).eq("campaign_id", c["id"]).eq("phone", normalized_phone).execute()
 
-            # Record in suppressions table idempotently
+            # Record in suppressions table idempotently (scoped to user_id for tenant isolation)
             try:
-                existing_supp = self._db.table("suppressions").select("id").eq("phone", normalized_phone).execute()
+                supp_q = self._db.table("suppressions").select("id, user_id").eq("phone", normalized_phone)
+                if user_id:
+                    supp_q = supp_q.eq("user_id", user_id)
+                existing_supp = supp_q.execute()
                 if not (existing_supp.data and len(existing_supp.data) > 0):
-                    self._db.table("suppressions").insert({
+                    supp_payload: Dict[str, Any] = {
                         "phone": normalized_phone,
                         "reason": "user_opt_out",
                         "source": "whatsapp_inbound",
-                    }).execute()
+                    }
+                    if user_id:
+                        supp_payload["user_id"] = user_id
+                    self._db.table("suppressions").insert(supp_payload).execute()
             except Exception as e:
                 logger.debug(f"Suppressions insert notice: {e}")
 

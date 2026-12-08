@@ -130,38 +130,47 @@ class MessageGeneratorService:
             )
 
         lead_phone = lead.get("phone")
+        user_id = campaign.get("user_id")
         if lead_phone:
             normalized_phone = DiscoveryService.normalize_phone(lead_phone) or str(lead_phone).strip()
 
-            # 1. Check if any other lead with the same phone in the user's campaign is suppressed
+            # 1. Check if any other lead with the same phone in THIS user's campaigns is suppressed
+            user_camp_ids: Optional[set[str]] = None
+            if user_id:
+                camps_res = self._db.table("campaigns").select("id").eq("user_id", user_id).execute()
+                user_camp_ids = {c["id"] for c in (camps_res.data or []) if c.get("id")}
+
             other_leads_res = (
                 self._db.table("leads")
-                .select("id, is_suppressed, pipeline_stage")
+                .select("id, campaign_id, is_suppressed, pipeline_stage")
                 .eq("phone", normalized_phone)
                 .execute()
             )
             for other in (other_leads_res.data or []):
+                if user_camp_ids is not None and other.get("campaign_id") not in user_camp_ids:
+                    continue
                 if other.get("is_suppressed") or other.get("pipeline_stage") == "opted_out":
                     raise LeadSuppressedError(
                         f"Phone {lead_phone} ({normalized_phone}) was previously opted out on lead {other.get('id')}"
                     )
 
-            # 2. Check standalone suppressions registry table (if present)
-            supp_res = None
+            # 2. Check standalone suppressions registry table (scoped to user_id when present)
             try:
                 supp_res = (
                     self._db.table("suppressions")
-                    .select("id")
+                    .select("id, user_id")
                     .eq("phone", normalized_phone)
                     .execute()
                 )
+                for rec in (supp_res.data or []):
+                    if rec.get("user_id") in (None, user_id):
+                        raise LeadSuppressedError(
+                            f"Phone {lead_phone} ({normalized_phone}) is listed in suppression registry"
+                        )
+            except LeadSuppressedError:
+                raise
             except Exception as e:
                 logger.debug(f"Standalone suppressions check notice: {e}")
-
-            if supp_res and supp_res.data:
-                raise LeadSuppressedError(
-                    f"Phone {lead_phone} ({normalized_phone}) is listed in suppression registry"
-                )
 
     async def generate_draft(
         self,

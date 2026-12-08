@@ -436,6 +436,30 @@ async def test_generate_draft_rejected_when_phone_opted_out_on_another_lead(base
 
 
 @pytest.mark.anyio
+async def test_generate_draft_isolates_opt_out_across_tenants(base_db, mock_ai_client):
+    """Verify opt-out in another business's campaign does not block draft generation for this user."""
+    base_db.campaigns_data.append(
+        {"id": "camp_other", "user_id": "user_other", "service_offered": "Ads"}
+    )
+    base_db.leads_data.append(
+        {
+            "id": "lead_other_tenant",
+            "campaign_id": "camp_other",
+            "phone": "+919876543210",
+            "is_suppressed": True,
+            "pipeline_stage": "opted_out",
+        }
+    )
+    base_db.suppressions_data = [
+        {"id": "supp_other", "phone": "+919876543210", "user_id": "user_other", "reason": "user_opt_out"}
+    ]
+
+    service = MessageGeneratorService(db_client=base_db, ai_client=mock_ai_client)
+    result = await service.generate_draft(lead_id="lead_001", user_id="user_xyz")
+    assert result.message.status == MessageStatus.DRAFT
+
+
+@pytest.mark.anyio
 async def test_generate_draft_rejected_unauthorized_user(base_db, mock_ai_client):
     """Test rejection when campaign does not belong to requesting user."""
     service = MessageGeneratorService(db_client=base_db, ai_client=mock_ai_client)

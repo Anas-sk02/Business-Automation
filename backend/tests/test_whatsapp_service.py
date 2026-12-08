@@ -457,8 +457,12 @@ async def test_waha_core_single_session_limit_and_422_fallback(base_db):
     resp_working.json.return_value = {"status": "WORKING", "me": {"id": "919822012345@c.us"}}
     mock_client.get.return_value = resp_working
 
-    # 1. Default Core mode resolves to 'default' session
-    core_service = WhatsAppService(db_client=base_db, http_client=mock_client)
+    # 1. Default config enables multi-session isolation (user_{uuid})
+    default_service = WhatsAppService(db_client=base_db, http_client=mock_client)
+    assert default_service.resolve_session_name("tenant-1") == "user_tenant_1"
+
+    # 2. Explicit multi_session=False resolves to 'default' session for legacy WAHA Core
+    core_service = WhatsAppService(db_client=base_db, http_client=mock_client, multi_session=False)
     core_status = await core_service.get_session_status("tenant-1")
     assert core_status["session_name"] == "default"
     assert core_status["single_session_mode"] is True

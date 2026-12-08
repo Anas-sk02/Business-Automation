@@ -556,3 +556,68 @@ async def test_inbound_not_interested_reply(base_db, mock_ai_client):
     assert len(base_db.tasks_data) == 0
 
 
+@pytest.mark.anyio
+async def test_multi_tenant_waha_session_isolates_replies_and_opt_outs(base_db, mock_ai_client):
+    """Verify WAHA session strictly scopes inbound replies and opt-out suppression per tenant."""
+    # Tenant B also owns a campaign and messaged the exact same phone number MORE RECENTLY
+    base_db.campaigns_data.append(
+        {"id": "camp_b", "user_id": "user_b", "service_offered": "SEO Services"}
+    )
+    base_db.leads_data.append(
+        {
+            "id": "lead_b",
+            "campaign_id": "camp_b",
+            "business_name": "Shared Clinic",
+            "phone": "+919822012345",
+            "pipeline_stage": "contacted",
+            "is_suppressed": False,
+        }
+    )
+    base_db.messages_data.append(
+        {
+            "id": "msg_out_b",
+            "lead_id": "lead_b",
+            "campaign_id": "camp_b",
+            "direction": "outbound",
+            "to_number": "+919822012345",
+            "status": "sent",
+            "sent_at": "2026-10-28T10:00:00Z",
+        }
+    )
+
+    service = WebhookProcessorService(db_client=base_db, ai_client=mock_ai_client)
+
+    # Reply arrives on Tenant A's WAHA session ('user_user_xyz') -> must hit Tenant A's lead, NOT Tenant B
+    payload_a = {
+        "event": "message",
+        "session": "user_user_xyz",
+        "id": "wamid_tenant_a_stop",
+        "from": "919822012345@c.us",
+        "body": "STOP",
+        "fromMe": False,
+    }
+    res_a = await service.process_waha_webhook(payload_a)
+    assert res_a.status == "processed"
+    assert res_a.lead_id == "lead_001"
+    assert res_a.suppressed is True
+    assert base_db.leads_data[0]["is_suppressed"] is True
+    assert base_db.leads_data[0]["pipeline_stage"] == "opted_out"
+    assert base_db.leads_data[1]["is_suppressed"] is False
+    assert base_db.leads_data[1]["pipeline_stage"] == "contacted"
+    assert base_db.suppressions_data[0]["user_id"] == "user_xyz"
+
+    # Reply on an unknown tenant session must NOT match any lead
+    res_unknown = await service.process_waha_webhook(
+        {
+            "event": "message",
+            "session": "user_unknown_tenant",
+            "id": "wamid_tenant_unknown",
+            "from": "919822012345@c.us",
+            "body": "Hello",
+            "fromMe": False,
+        }
+    )
+    assert res_unknown.status == "unknown_lead"
+
+
+

@@ -271,11 +271,11 @@ export function WhatsAppConnection() {
                 <span>
                   {session?.single_session_mode ? (
                     <>
-                      WAHA Core single-session mode (<code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{session?.session_name}</code>) is active. Multi-user isolation requires WAHA Plus or Twilio.
+                      Single-session mode (<code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{session?.session_name}</code>) is active. Run WAHA 2026.6.1+ with <code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">WAHA_MULTI_SESSION=true</code> so every account connects its own WhatsApp number.
                     </>
                   ) : (
                     <>
-                      Tenant session <code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{session?.session_name}</code> is active. Your outreach is fully isolated from other users.
+                      Tenant session <code className="bg-muted px-1.5 py-0.5 rounded text-[11px]">{session?.session_name}</code> is active. Your WhatsApp QR, sends, and replies are isolated from other accounts.
                     </>
                   )}
                 </span>
