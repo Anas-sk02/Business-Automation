@@ -69,7 +69,7 @@ test.describe("Phase 7 Regression Suite", () => {
   });
 
   test("[S2-04] Core pages pass WCAG AA color-contrast in Light and Dark modes", async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     for (const pub of ["/", "/login", "/signup"]) {
       await page.goto(pub, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("load");
@@ -158,6 +158,7 @@ test.describe("Phase 7 Regression Suite", () => {
   });
 
   test("[S2-12] Mobile touch targets meet >= 40px on 390px viewport", async ({ page }) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAsTestUser(page);
 

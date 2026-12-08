@@ -7,6 +7,7 @@ Implements endpoints conforming to:
 - docs/security.md
 """
 
+import asyncio
 import base64
 import hashlib
 import hmac
@@ -297,13 +298,21 @@ async def get_whatsapp_session_status(
     svc = WhatsAppService(db_client=db)
     user_id = user["id"]
 
+    status_result, quota_result = await asyncio.gather(
+        svc.get_session_status(user_id),
+        svc.get_daily_send_count(user_id),
+        return_exceptions=True,
+    )
+    if isinstance(quota_result, Exception):
+        logger.debug(f"Daily send count notice for user {user_id}: {quota_result}")
+        daily_sent_count = 0
+    else:
+        daily_sent_count = int(quota_result or 0)
+
     try:
-        status_info = await svc.get_session_status(user_id)
-        try:
-            daily_sent_count = await svc.get_daily_send_count(user_id)
-        except Exception as quota_exc:
-            logger.debug(f"Daily send count notice for user {user_id}: {quota_exc}")
-            daily_sent_count = 0
+        if isinstance(status_result, Exception):
+            raise status_result
+        status_info = status_result
 
         # Sync detected phone number to user's profile if connected
         if status_info.get("connected") and status_info.get("phone_number"):
@@ -329,10 +338,6 @@ async def get_whatsapp_session_status(
             fallback_name = svc.resolve_session_name(user_id)
         except Exception:
             fallback_name = "default"
-        try:
-            daily_sent_count = await svc.get_daily_send_count(user_id)
-        except Exception:
-            daily_sent_count = 0
         return {
             "data": WhatsAppSessionStatus(
                 session_name=fallback_name,

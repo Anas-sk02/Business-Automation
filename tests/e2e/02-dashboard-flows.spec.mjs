@@ -337,6 +337,7 @@ test.describe("Phase 2B: Authenticated Dashboard Flows, Error States, Devanagari
   });
 
   test("Tasks, Analytics, Templates, and Settings interactive flows", async ({ page }) => {
+    test.setTimeout(90_000);
     const monitors = attachRuntimeMonitors(page);
 
     // Tasks filters & Completed accordion

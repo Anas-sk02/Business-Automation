@@ -231,7 +231,11 @@ class WhatsAppService:
 
         async def _probe(client: httpx.AsyncClient) -> Dict[str, Any]:
             try:
-                resp = await client.get(f"{base_url}/api/sessions/{session_name}", headers=headers, timeout=5.0)
+                resp = await client.get(
+                    f"{base_url}/api/sessions/{session_name}",
+                    headers=headers,
+                    timeout=httpx.Timeout(3.0, connect=0.4),
+                )
                 if resp.status_code == 200:
                     data = resp.json()
                     status_val = data.get("status", "UNKNOWN")

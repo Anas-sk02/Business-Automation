@@ -10,14 +10,14 @@
 
 | Category / Severity | Count | Status |
 | --- | ---: | --- |
-| **S0** (Security / crash / core flow blocker) | **3** | **1 FIXED**, **1 PARTIAL** (`DEC-01`), **1 OPEN** (`DEC-02`) |
-| **S1** (Broken feature / wrong data / lint / hydration) | **9** | **5 FIXED**, **1 PARTIAL** (`S1-09`), **3 OPEN** (`DEC-03`, `DEC-04`, `DEC-06`) |
+| **S0** (Security / crash / core flow blocker) | **3** | **2 FIXED**, **1 PARTIAL** (`DEC-01`) |
+| **S1** (Broken feature / wrong data / lint / hydration) | **9** | **6 FIXED**, **1 PARTIAL** (`S1-09`), **2 OPEN** (`DEC-04`, `DEC-06`) |
 | **S2** (UI/UX defect / accessibility / responsive / format) | **18** | **18 FIXED** |
 | **S3** (Polish / performance / minor consistency) | **7** | **7 FIXED** |
-| **Total Fix Findings (`S0`–`S3`)** | **37** | **31 FIXED, 2 PARTIAL, 4 OPEN (awaiting DEC)** |
-| **DESIGN DEVIATIONS** (vs `docs/UI-UX.md`, ask user) | **6** | PENDING USER REVIEW (`DEV-01`–`DEV-06`) |
-| **FAKE FEATURES** (no real backend backing) | **4** | **1 FIXED (`FAKE-03`)**, **2 OPEN (`DEC-03`, `DEC-04`)**, **1 DEV (`DEV-03`)** |
-| **NEEDS-DECISION** (requires product choice) | **6** | PENDING USER DECISION (`DEC-01`–`DEC-06`) |
+| **Total Fix Findings (`S0`–`S3`)** | **37** | **33 FIXED, 2 PARTIAL, 2 OPEN (awaiting DEC)** |
+| **DESIGN DEVIATIONS** (vs `docs/UI-UX.md`, ask user) | **6** | CONFIRMED KEPT (`DEV-01`–`DEV-06`) |
+| **FAKE FEATURES** (no real backend backing) | **4** | **2 FIXED (`FAKE-01`, `FAKE-03`)**, **1 OPEN (`DEC-04`)**, **1 DEV (`DEV-03`)** |
+| **NEEDS-DECISION** (requires product choice) | **6** | **3 RESOLVED (`DEC-02`, `DEC-03`, `DEC-05`), 3 PENDING (`DEC-01`, `DEC-04`, `DEC-06`)** |
 | **Untestable / Missing Tools** | **5** | ENVIRONMENT-GATED |
 
 ### Phase 8 Final Verification Snapshot (After Final Edit `9e2ab78` / `bcc20db`)
@@ -146,10 +146,10 @@ Per ground rules: *do NOT revert the redesign silently; list every difference fr
 ## 8. NEEDS-DECISION Items (Ask User At End of Session — Do Not Guess)
 
 - **DEC-01 (Next.js Security Upgrade):** `npm audit` flags moderate advisories on `next@16.4.3` (fix is `next@16.5.0`, major/minor bump outside semver range). Should I run the Next.js upgrade (`npm audit fix --force` / Next upgrade in checkout or worktree)? (`npm audit fix` for `cross-spawn` will be checked safely).
-- **DEC-02 (`Forgot password?` on `/login`):** `login/page.tsx:138` links to non-existent `/forgot-password`. Should I implement a real Supabase password reset page (`/forgot-password` + allow in `middleware.ts`), or remove the `"Forgot password?"` link?
-- **DEC-03 (Header `"WAHA Active"` & `"Today 18 / 50"` pills):** Should these pills be wired to live backend status (`/api/whatsapp/status` + today's sent messages count vs `50` daily cap) or removed cleanly from `Header.tsx`?
+- **DEC-02 (`Forgot password?` on `/login`) — RESOLVED:** Implemented real Supabase `/forgot-password` (`resetPasswordForEmail`) and `/reset-password` (`updateUser`) flow and allowed both routes in `middleware.ts` (`S0-03 FIXED`).
+- **DEC-03 (Header `"WAHA Active"` & `"Today 18 / 50"` pills) — RESOLVED:** Wired Header pills to live `GET /api/whatsapp/session/status` (`connected`, `status`, `daily_sent_count`, `daily_send_limit`) with links to `/settings?tab=whatsapp` and `/analytics` (`S1-02` / `FAKE-01 FIXED`).
 - **DEC-04 (`/templates` page with static `DEFAULT_TEMPLATES`):** Since WAHA does not use Meta template approvals (only Twilio does, and there is no `/api/templates` endpoint), should `/templates` stay as a clearly labeled read-only reference list, or be removed / backed by an endpoint?
-- **DEC-05 (`DEV-01`–`DEV-05` Redesign vs `docs/UI-UX.md`):** Confirm whether to keep the redesigned Mint/Emerald theme, `DM Sans`/`Manrope`, Light-only `/login` & `/signup`, and Marketing Landing page `/`.
+- **DEC-05 (`DEV-01`–`DEV-05` Redesign vs `docs/UI-UX.md`) — RESOLVED:** User confirmed keeping the redesigned Mint/Emerald theme, `DM Sans`/`Manrope`, Light-only `/login` & `/signup`, and Marketing Landing page `/` (with neutral `"WhatsApp"` copy on landing page).
 - **DEC-06 (`Analytics` Funnel non-monotonic conversion):** When `Qualified` count (`18`, including no-website leads) exceeds `Audited` count (`13`), should `Step Conversion` compare `Qualified` vs `Found` (instead of `Audited`), or drop the downward arrow when >= 100%?
 
 ---

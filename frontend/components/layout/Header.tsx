@@ -40,6 +40,27 @@ interface HeaderProps {
   onMobileMenuToggle?: () => void;
 }
 
+type HeaderFetchResults = [
+  PromiseSettledResult<ResponseEnvelope<NotificationListResponse>>,
+  PromiseSettledResult<ResponseEnvelope<WhatsAppSessionStatus>>,
+];
+
+// Coalesce concurrent Header data fetches (e.g. React StrictMode double-mounts in dev)
+// without aborting in-flight requests.
+let inFlightHeaderFetch: Promise<HeaderFetchResults> | null = null;
+
+function fetchHeaderPayloads(): Promise<HeaderFetchResults> {
+  if (!inFlightHeaderFetch) {
+    inFlightHeaderFetch = Promise.allSettled([
+      api.get<ResponseEnvelope<NotificationListResponse>>("/api/notifications"),
+      api.get<ResponseEnvelope<WhatsAppSessionStatus>>("/api/whatsapp/session/status"),
+    ]).finally(() => {
+      inFlightHeaderFetch = null;
+    });
+  }
+  return inFlightHeaderFetch;
+}
+
 function formatRelativeTime(dateString?: string | null): string {
   if (!dateString) return "";
   const date = new Date(dateString);
@@ -103,45 +124,8 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
     return "SignalForge";
   };
 
-  const loadHeaderData = useCallback(async () => {
-    const [notifRes, waRes] = await Promise.allSettled([
-      api.get<ResponseEnvelope<NotificationListResponse>>("/api/notifications"),
-      api.get<ResponseEnvelope<WhatsAppSessionStatus>>("/api/whatsapp/session/status"),
-    ]);
-
-    if (notifRes.status === "fulfilled") {
-      const payload = notifRes.value?.data || (notifRes.value as unknown as NotificationListResponse);
-      if (payload) {
-        setNotifications(payload.notifications || []);
-        setUnreadCount(payload.unread_count || 0);
-      }
-    }
-
-    if (waRes.status === "fulfilled") {
-      const statusPayload = waRes.value?.data || (waRes.value as unknown as WhatsAppSessionStatus);
-      if (statusPayload) {
-        setWhatsappStatus(statusPayload);
-      }
-    } else {
-      setWhatsappStatus((prev) =>
-        prev ?? {
-          session_name: "default",
-          status: "SERVICE_UNAVAILABLE",
-          connected: false,
-        }
-      );
-    }
-  }, []);
-
-  // Poll notifications and WhatsApp/quota status every 30 seconds when tab is visible
-  useEffect(() => {
-    let ignore = false;
-
-    Promise.allSettled([
-      api.get<ResponseEnvelope<NotificationListResponse>>("/api/notifications"),
-      api.get<ResponseEnvelope<WhatsAppSessionStatus>>("/api/whatsapp/session/status"),
-    ]).then(([notifRes, waRes]) => {
-      if (ignore) return;
+  const applyHeaderResults = useCallback(
+    ([notifRes, waRes]: HeaderFetchResults) => {
       if (notifRes.status === "fulfilled") {
         const payload = notifRes.value?.data || (notifRes.value as unknown as NotificationListResponse);
         if (payload) {
@@ -149,17 +133,37 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
           setUnreadCount(payload.unread_count || 0);
         }
       }
+
       if (waRes.status === "fulfilled") {
         const statusPayload = waRes.value?.data || (waRes.value as unknown as WhatsAppSessionStatus);
         if (statusPayload) {
           setWhatsappStatus(statusPayload);
         }
       } else {
-        setWhatsappStatus({
-          session_name: "default",
-          status: "SERVICE_UNAVAILABLE",
-          connected: false,
-        });
+        setWhatsappStatus((prev) =>
+          prev ?? {
+            session_name: "default",
+            status: "SERVICE_UNAVAILABLE",
+            connected: false,
+          }
+        );
+      }
+    },
+    []
+  );
+
+  const loadHeaderData = useCallback(async () => {
+    const results = await fetchHeaderPayloads();
+    applyHeaderResults(results);
+  }, [applyHeaderResults]);
+
+  // Poll notifications and WhatsApp/quota status every 30 seconds when tab is visible
+  useEffect(() => {
+    let ignore = false;
+
+    fetchHeaderPayloads().then((results) => {
+      if (!ignore) {
+        applyHeaderResults(results);
       }
     });
 
@@ -182,7 +186,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearInterval(interval);
     };
-  }, [loadHeaderData]);
+  }, [applyHeaderResults, loadHeaderData]);
 
   const handleMarkAllRead = async (e: React.MouseEvent) => {
     e.stopPropagation();

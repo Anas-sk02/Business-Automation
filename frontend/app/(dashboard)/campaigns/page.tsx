@@ -177,9 +177,9 @@ export default function CampaignsPage() {
         /* Honest empty state per UI-UX.md Section 6.3 */
         <div className="rounded-md border border-border bg-card p-12 text-center space-y-4">
           <div className="space-y-1">
-            <h3 className="text-base font-medium text-foreground">
+            <h2 className="text-base font-medium text-foreground">
               No campaigns yet.
-            </h3>
+            </h2>
             <p className="text-sm text-muted-foreground max-w-sm mx-auto">
               Create your first campaign to search local businesses, inspect opportunities, and generate tailored outreach.
             </p>
