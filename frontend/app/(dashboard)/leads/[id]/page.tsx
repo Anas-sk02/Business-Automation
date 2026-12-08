@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, use, Suspense } from "react";
+import { useEffect, useState, useCallback, useRef, use, Suspense } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiClientError } from "@/lib/api";
@@ -348,6 +348,16 @@ function LeadDetailContent({
   const [leadTasks, setLeadTasks] = useState<TaskResponse[]>([]);
   const [tasksLoading, setTasksLoading] = useState(false);
   const [tasksError, setTasksError] = useState<string | null>(null);
+  const auditPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (auditPollRef.current) {
+        clearInterval(auditPollRef.current);
+        auditPollRef.current = null;
+      }
+    };
+  }, []);
 
   const fetchLeadTasks = useCallback(async () => {
     try {
@@ -522,25 +532,88 @@ function LeadDetailContent({
   }, [leadId]);
 
   const handleStartAudit = async () => {
+    if (auditPollRef.current) {
+      clearInterval(auditPollRef.current);
+      auditPollRef.current = null;
+    }
+
+    const previousAuditId = auditReport?.audit?.id ?? null;
+    const previousCompletedAt = auditReport?.audit?.completed_at ?? null;
+
     try {
       setIsAuditing(true);
       setAuditError(null);
-      setAuditMessage(null);
+      setAuditMessage("Website audit queued. Checking for completion...");
 
       const res = await api.post<ResponseEnvelope<StartAuditResponse>>(
         `/api/leads/${leadId}/start-audit`
       );
-      setAuditMessage(res.data.message || "Audit initiated successfully.");
-      // Refresh lead details to pick up newly created audit record
-      await fetchLead();
+      if (res.data?.message) {
+        setAuditMessage(res.data.message);
+      }
+
+      const startedAuditId = res.data?.audit_id ?? null;
+      let attempts = 0;
+      const maxAttempts = 30;
+
+      auditPollRef.current = setInterval(async () => {
+        attempts += 1;
+        try {
+          const auditRes = await api.get<ResponseEnvelope<FullAuditReport>>(
+            `/api/leads/${leadId}/audit`
+          );
+          const nextAudit = auditRes.data?.audit;
+          const isNewAuditRecord =
+            Boolean(nextAudit) &&
+            (nextAudit?.id !== previousAuditId ||
+              nextAudit?.completed_at !== previousCompletedAt ||
+              (startedAuditId !== null && nextAudit?.id === startedAuditId));
+          const isTerminal =
+            nextAudit?.status === "completed" || nextAudit?.status === "failed";
+
+          if (isNewAuditRecord && isTerminal) {
+            if (auditPollRef.current) {
+              clearInterval(auditPollRef.current);
+              auditPollRef.current = null;
+            }
+            setAuditReport(auditRes.data);
+            setIsAuditing(false);
+            if (nextAudit?.status === "failed") {
+              setAuditMessage(null);
+              setAuditError(nextAudit.error_message || "Website audit failed.");
+            } else {
+              setAuditMessage("Website audit completed.");
+            }
+            const leadRes = await api.get<ResponseEnvelope<LeadDetail>>(`/api/leads/${leadId}`);
+            setLead(leadRes.data);
+          } else if (nextAudit && isNewAuditRecord) {
+            setAuditReport(auditRes.data);
+          } else if (attempts >= maxAttempts) {
+            if (auditPollRef.current) {
+              clearInterval(auditPollRef.current);
+              auditPollRef.current = null;
+            }
+            setIsAuditing(false);
+            setAuditMessage("Audit is still running in background. Refresh shortly to view final results.");
+          }
+        } catch {
+          if (attempts >= maxAttempts) {
+            if (auditPollRef.current) {
+              clearInterval(auditPollRef.current);
+              auditPollRef.current = null;
+            }
+            setIsAuditing(false);
+          }
+        }
+      }, 2000);
     } catch (err: unknown) {
+      setIsAuditing(false);
+      setAuditMessage(null);
       if (err instanceof ApiClientError) {
         setAuditError(err.message);
       } else {
         setAuditError("Failed to start website audit.");
       }
-    } finally {
-      setIsAuditing(false);
     }
   };
 

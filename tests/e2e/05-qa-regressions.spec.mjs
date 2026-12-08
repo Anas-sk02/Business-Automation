@@ -336,4 +336,56 @@ test.describe("Phase 7 Regression Suite", () => {
     const darkAxe = await new AxeBuilder({ page }).include("header").analyze();
     expect(darkAxe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
   });
+
+  test("[UX-01] Lead detail Start audit polls automatically until completion without manual refresh", async ({ page }) => {
+    const leadId = "d0cbc7c7-39f9-4a95-8da0-1804fa884fdd";
+    await signInAsTestUser(page);
+
+    let auditGetCalls = 0;
+    await page.route(`**/api/leads/${leadId}/start-audit`, async (route) => {
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: { audit_id: "audit-new-99", lead_id: leadId, status: "accepted", message: "Website audit started in background" },
+          message: "ok",
+        }),
+      });
+    });
+    await page.route(`**/api/leads/${leadId}/audit`, async (route) => {
+      auditGetCalls += 1;
+      const isInitial = auditGetCalls === 1;
+      const isRunning = auditGetCalls === 2;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            audit: {
+              id: isInitial ? "audit-old-1" : "audit-new-99",
+              lead_id: leadId,
+              url_tested: "http://www.weplus.in/",
+              status: isRunning ? "running" : "completed",
+              dns_resolves: true,
+              http_status_code: 200,
+              ssl_valid: false,
+              page_loads: true,
+              load_time_seconds: isInitial ? 2.4 : 1.1,
+              completed_at: isRunning ? null : isInitial ? "2026-11-10T10:00:00Z" : "2026-12-08T14:00:00Z",
+              created_at: "2026-12-08T13:59:50Z",
+            },
+            evidence: [],
+            signed_screenshot_desktop_url: null,
+            signed_screenshot_mobile_url: null,
+          },
+          message: "ok",
+        }),
+      });
+    });
+
+    await page.goto(`/leads/${leadId}`, { waitUntil: "networkidle" });
+    await page.locator("main button").filter({ hasText: /audit/i }).first().click();
+    await expect(page.locator("main").getByText("Website audit completed.")).toBeVisible({ timeout: 15_000 });
+    expect(auditGetCalls).toBeGreaterThanOrEqual(3);
+  });
 });
