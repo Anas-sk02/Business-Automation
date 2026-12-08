@@ -30,6 +30,21 @@ interface WhatsAppChatProps {
   onStageChange?: (newStage: string) => void;
 }
 
+const ADVANCED_STAGES = new Set([
+  "contacted",
+  "followup_due",
+  "replied",
+  "interested",
+  "call_scheduled",
+  "meeting_scheduled",
+  "proposal_sent",
+  "negotiation",
+  "won",
+  "not_interested",
+  "closed_lost",
+  "opted_out",
+]);
+
 /**
  * Calculates whether the lead is within the 24-hour customer service window
  * based on the most recent inbound message.
@@ -316,10 +331,16 @@ export function WhatsAppChat({
       }
 
       // Step 1: Ensure draft is updated with latest edits and approved
-      await api.put(`/api/leads/${leadId}/whatsapp/draft`, {
+      const approveRes = await api.put<{
+        data: WhatsAppDraftResponse;
+        message: string;
+      }>(`/api/leads/${leadId}/whatsapp/draft`, {
         message_body: bodyToSend,
         status: "approved",
       });
+      if (approveRes?.data) {
+        setDraft(approveRes.data);
+      }
 
       // Step 2: Dispatch message
       await api.post(`/api/leads/${leadId}/whatsapp/send`, {
@@ -328,7 +349,10 @@ export function WhatsAppChat({
 
       setFeedback("Message dispatched successfully via WhatsApp.");
       setDraft(null);
-      if (onStageChange && pipelineStage !== "contacted") {
+      if (
+        onStageChange &&
+        !ADVANCED_STAGES.has((pipelineStage || "").toLowerCase())
+      ) {
         onStageChange("contacted");
       }
       await fetchMessages();

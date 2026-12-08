@@ -388,4 +388,75 @@ test.describe("Phase 7 Regression Suite", () => {
     await expect(page.locator("main").getByText("Website audit completed.")).toBeVisible({ timeout: 15_000 });
     expect(auditGetCalls).toBeGreaterThanOrEqual(3);
   });
+
+  test("[UX-02] WhatsAppChat preserves advanced stage on send and syncs approved draft state if send fails", async ({ page }) => {
+    const leadId = "d0cbc7c7-39f9-4a95-8da0-1804fa884fdd";
+    await signInAsTestUser(page);
+
+    const draftObj = {
+      message: {
+        id: "draft-1",
+        lead_id: leadId,
+        campaign_id: "ef57849d-89af-4cd5-be12-dc0935f42652",
+        direction: "outbound",
+        message_body: "Hello! Reply STOP to opt out",
+        status: "draft",
+        created_at: "2026-12-08T12:00:00Z",
+      },
+      lead_id: leadId,
+      lead_name: "WE PLUS OPTICALS",
+      recipient_phone: "+919960264949",
+      evidence_cited: [],
+      estimated_cost_inr: 0,
+      status: "draft",
+    };
+
+    await page.route(`**/api/leads/${leadId}/whatsapp/draft`, async (route) => {
+      const method = route.request().method();
+      if (method === "PUT") {
+        draftObj.status = "approved";
+        draftObj.message.status = "approved";
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: draftObj, message: "ok" }),
+      });
+    });
+
+    let sendAttempts = 0;
+    await page.route(`**/api/leads/${leadId}/whatsapp/send`, async (route) => {
+      sendAttempts += 1;
+      if (sendAttempts === 1) {
+        await route.fulfill({
+          status: 502,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "WhatsApp not connected" }),
+        });
+      } else {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: { status: "sent" }, message: "sent" }),
+        });
+      }
+    });
+
+    await page.goto(`/leads/${leadId}?tab=whatsapp`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "WhatsApp", exact: true }).click();
+    await expect(page.getByText("draft", { exact: true }).first()).toBeVisible();
+
+    // 1. Send fails (502): error shown AND draft badge must immediately reflect 'approved'
+    await page.getByRole("button", { name: "Approve and send" }).click();
+    await page.getByRole("button", { name: "Confirm & send now" }).click();
+    await expect(page.getByText("WhatsApp not connected")).toBeVisible();
+    await expect(page.getByText("approved", { exact: true }).first()).toBeVisible();
+
+    // 2. Retry send succeeds (200): stage chip must stay 'Follow-up due' (must NOT regress to 'Contacted')
+    await page.getByRole("button", { name: "Approve and send" }).click();
+    await page.getByRole("button", { name: "Confirm & send now" }).click();
+    await expect(page.getByText("Message dispatched successfully via WhatsApp.")).toBeVisible();
+    await expect(page.locator("main").getByText("Follow-up due", { exact: true })).toBeVisible();
+    await expect(page.locator("main").getByText("Contacted", { exact: true })).toHaveCount(0);
+  });
 });
