@@ -287,7 +287,7 @@ export default function AnalyticsPage() {
                 {kpis?.total_messages_sent.toLocaleString("en-IN") || 0}
               </div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                Outreach initiated
+                Outbound messages sent
               </div>
             </div>
 

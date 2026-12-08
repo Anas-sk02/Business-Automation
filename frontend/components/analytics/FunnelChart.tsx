@@ -65,8 +65,16 @@ export function FunnelChart({ funnel }: FunnelChartProps) {
                   <div className="flex items-center gap-3 tabular-nums text-muted-foreground">
                     {!isTop && (
                       <span className="flex items-center text-[11px] text-muted-foreground">
-                        <ArrowDownRight className="w-3 h-3 mr-0.5 text-muted-foreground" />
-                        {safeConversionRate}% from prev
+                        {step.name === "Qualified" &&
+                        funnel[idx - 1] &&
+                        step.count > funnel[idx - 1].count ? (
+                          <>{safeConversionRate}% of found</>
+                        ) : (
+                          <>
+                            <ArrowDownRight className="w-3 h-3 mr-0.5 text-muted-foreground" />
+                            {safeConversionRate}% from prev
+                          </>
+                        )}
                       </span>
                     )}
                     <span className="font-medium text-foreground text-[11px] min-w-[3.5rem] text-right">

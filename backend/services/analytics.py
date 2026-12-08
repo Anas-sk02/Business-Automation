@@ -273,12 +273,8 @@ class AnalyticsService:
         # Step 1: Leads found
         count_found = total_found
 
-        # Step 2: Audited
-        count_audited = sum(
-            1
-            for l in leads
-            if l["id"] in audited_lead_ids or l.get("pipeline_stage") in QUALIFIED_AND_ABOVE
-        )
+        # Step 2: Audited (strictly matches kpis.total_audited)
+        count_audited = sum(1 for l in leads if l["id"] in audited_lead_ids)
 
         # Step 3: Qualified (fit score >= 60 or advanced stage)
         count_qualified = sum(
@@ -329,6 +325,10 @@ class AnalyticsService:
         for i, (name, count) in enumerate(raw_counts):
             if i == 0:
                 conv_rate = 100.0 if count > 0 else 0.0
+            elif name == "Qualified" and count > count_audited:
+                # Leads without a website can qualify directly without an audit;
+                # compare against Found instead of showing a clamped 100% step gain.
+                conv_rate = round((count / count_found) * 100.0, 1) if count_found > 0 else 0.0
             else:
                 prev_count = raw_counts[i - 1][1]
                 conv_rate = round((count / prev_count) * 100.0, 1) if prev_count > 0 else 0.0

@@ -353,3 +353,42 @@ async def test_costs_overview_with_single_campaign_and_alias(service, mock_db):
     # Check alias matching docs/api-reference.md
     assert res.cost_per_acquired_lead_inr == 3.50
 
+
+@pytest.mark.anyio
+async def test_funnel_audited_matches_kpi_and_handles_no_website_qualified(service, mock_db):
+    """Verify Audited KPI equals Funnel Audited count and Qualified > Audited compares against Found."""
+    camp_id = "camp-noweb-1"
+    mock_leads = [
+        {"id": "l-1", "campaign_id": camp_id, "pipeline_stage": "qualified", "fit_score": 80, "is_suppressed": False},
+        {"id": "l-2", "campaign_id": camp_id, "pipeline_stage": "qualified", "fit_score": 75, "is_suppressed": False},
+        {"id": "l-3", "campaign_id": camp_id, "pipeline_stage": "qualified", "fit_score": 70, "is_suppressed": False},
+        {"id": "l-4", "campaign_id": camp_id, "pipeline_stage": "discovered", "fit_score": 35, "is_suppressed": False},
+    ]
+    # Only l-1 has a website audit; l-2 and l-3 qualified directly (no website)
+    mock_audits = [{"lead_id": "l-1", "status": "completed"}]
+
+    def table_router(table_name):
+        q = MagicMock()
+        if table_name == "campaigns":
+            q.select.return_value.eq.return_value.execute.return_value = MagicMock(
+                data=[{"id": camp_id, "name": "Local Clinics"}]
+            )
+        elif table_name == "leads":
+            q.select.return_value.in_.return_value.execute.return_value = MagicMock(data=mock_leads)
+        elif table_name == "website_audits":
+            q.select.return_value.in_.return_value.execute.return_value = MagicMock(data=mock_audits)
+        elif table_name in ("whatsapp_messages", "api_costs"):
+            q.select.return_value.in_.return_value.execute.return_value = MagicMock(data=[])
+        return q
+
+    mock_db.table.side_effect = table_router
+
+    res = await service.get_overview_analytics(user_id="user-1")
+    funnel_map = {s.name: s for s in res.funnel}
+
+    assert res.kpis.total_audited == 1
+    assert funnel_map["Audited"].count == 1
+    assert funnel_map["Qualified"].count == 3
+    assert funnel_map["Qualified"].conversion_rate == 75.0  # 3 / 4 Found, not clamped 100%
+
+
