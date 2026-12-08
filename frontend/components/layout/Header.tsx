@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { createClient } from "@/lib/supabase";
@@ -31,6 +32,7 @@ import type {
   AppNotification,
   NotificationListResponse,
   ResponseEnvelope,
+  WhatsAppSessionStatus,
 } from "@/types";
 
 interface HeaderProps {
@@ -85,6 +87,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppSessionStatus | null>(null);
 
   // Determine dynamic title from pathname
   const getPageTitle = (path: string): string => {
@@ -100,39 +103,69 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
     return "SignalForge";
   };
 
-  const loadNotifications = useCallback(async () => {
-    try {
-      const res = await api.get<ResponseEnvelope<NotificationListResponse>>("/api/notifications");
-      const payload = res?.data || (res as unknown as NotificationListResponse);
+  const loadHeaderData = useCallback(async () => {
+    const [notifRes, waRes] = await Promise.allSettled([
+      api.get<ResponseEnvelope<NotificationListResponse>>("/api/notifications"),
+      api.get<ResponseEnvelope<WhatsAppSessionStatus>>("/api/whatsapp/session/status"),
+    ]);
+
+    if (notifRes.status === "fulfilled") {
+      const payload = notifRes.value?.data || (notifRes.value as unknown as NotificationListResponse);
       if (payload) {
         setNotifications(payload.notifications || []);
         setUnreadCount(payload.unread_count || 0);
       }
-    } catch {
-      // Graceful fallback if offline or backend unauthenticated
+    }
+
+    if (waRes.status === "fulfilled") {
+      const statusPayload = waRes.value?.data || (waRes.value as unknown as WhatsAppSessionStatus);
+      if (statusPayload) {
+        setWhatsappStatus(statusPayload);
+      }
+    } else {
+      setWhatsappStatus((prev) =>
+        prev ?? {
+          session_name: "default",
+          status: "SERVICE_UNAVAILABLE",
+          connected: false,
+        }
+      );
     }
   }, []);
 
-  // Poll notifications every 30 seconds when tab is visible
+  // Poll notifications and WhatsApp/quota status every 30 seconds when tab is visible
   useEffect(() => {
     let ignore = false;
-    api
-      .get<ResponseEnvelope<NotificationListResponse>>("/api/notifications")
-      .then((res) => {
-        if (ignore) return;
-        const payload = res?.data || (res as unknown as NotificationListResponse);
+
+    Promise.allSettled([
+      api.get<ResponseEnvelope<NotificationListResponse>>("/api/notifications"),
+      api.get<ResponseEnvelope<WhatsAppSessionStatus>>("/api/whatsapp/session/status"),
+    ]).then(([notifRes, waRes]) => {
+      if (ignore) return;
+      if (notifRes.status === "fulfilled") {
+        const payload = notifRes.value?.data || (notifRes.value as unknown as NotificationListResponse);
         if (payload) {
           setNotifications(payload.notifications || []);
           setUnreadCount(payload.unread_count || 0);
         }
-      })
-      .catch(() => {
-        // Graceful fallback if offline or backend unauthenticated
-      });
+      }
+      if (waRes.status === "fulfilled") {
+        const statusPayload = waRes.value?.data || (waRes.value as unknown as WhatsAppSessionStatus);
+        if (statusPayload) {
+          setWhatsappStatus(statusPayload);
+        }
+      } else {
+        setWhatsappStatus({
+          session_name: "default",
+          status: "SERVICE_UNAVAILABLE",
+          connected: false,
+        });
+      }
+    });
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        loadNotifications();
+        loadHeaderData();
       }
     };
 
@@ -140,7 +173,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
 
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
-        loadNotifications();
+        loadHeaderData();
       }
     }, 30000);
 
@@ -149,7 +182,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearInterval(interval);
     };
-  }, [loadNotifications]);
+  }, [loadHeaderData]);
 
   const handleMarkAllRead = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -221,16 +254,61 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
 
       {/* Right: Notifications popover + Status pills + Theme toggle + User dropdown menu */}
       <div className="flex items-center gap-2 sm:gap-2.5">
-        {/* WAHA Status Pill */}
-        <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-surface text-[10px] font-bold text-good shadow-2xs">
-          <span className="w-1.5 h-1.5 rounded-full bg-good animate-pulse" />
-          WAHA Active
-        </span>
+        {/* Live WhatsApp Session Status Pill */}
+        {(() => {
+          const isConnected = Boolean(whatsappStatus?.connected);
+          const isOffline = whatsappStatus?.status === "SERVICE_UNAVAILABLE";
+          const isChecking = whatsappStatus === null;
+          const label = isChecking
+            ? "Checking WhatsApp..."
+            : isConnected
+            ? "WhatsApp Active"
+            : isOffline
+            ? "WhatsApp Offline"
+            : "WhatsApp Unlinked";
+          const pillStyle = isChecking
+            ? "text-muted-foreground border-border bg-surface"
+            : isConnected
+            ? "text-good dark:text-emerald-400 border-border bg-surface"
+            : isOffline
+            ? "text-problem dark:text-rose-400 border-problem/30 bg-problem/5"
+            : "text-caution dark:text-amber-300 border-caution/30 bg-caution/5";
+          const dotStyle = isChecking
+            ? "bg-muted-foreground"
+            : isConnected
+            ? "bg-good animate-pulse"
+            : isOffline
+            ? "bg-problem"
+            : "bg-caution";
 
-        {/* Daily Quota Pill */}
-        <span className="hidden sm:inline-flex text-[10px] text-muted-foreground bg-secondary border border-primary/15 rounded-full px-2.5 py-1 font-medium">
-          Today <b className="text-secondary-foreground ml-1 font-bold">18 / 50</b>
-        </span>
+          return (
+            <Link
+              href="/settings?tab=whatsapp"
+              data-testid="header-whatsapp-status"
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold shadow-2xs hover:opacity-90 transition-opacity ${pillStyle}`}
+              title="Open WhatsApp connection settings"
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${dotStyle}`} aria-hidden="true" />
+              <span>{label}</span>
+            </Link>
+          );
+        })()}
+
+        {/* Live Daily Quota Pill */}
+        <Link
+          href="/analytics"
+          data-testid="header-daily-quota"
+          className="hidden sm:inline-flex items-center text-[10px] text-secondary-foreground bg-secondary border border-primary/15 rounded-full px-2.5 py-1 font-medium hover:opacity-90 transition-opacity tabular-nums"
+          title="Daily WhatsApp outreach quota"
+        >
+          <span>Today{" "}</span>
+          <b className="text-secondary-foreground ml-1 font-bold">
+            {typeof whatsappStatus?.daily_sent_count === "number" &&
+            typeof whatsappStatus?.daily_send_limit === "number"
+              ? `${whatsappStatus.daily_sent_count} / ${whatsappStatus.daily_send_limit}`
+              : "— / —"}
+          </b>
+        </Link>
 
         {/* Theme Toggle Button (Light / Soft Dark) */}
         <button
@@ -249,7 +327,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
           onOpenChange={(open) => {
             setIsNotificationsOpen(open);
             if (open) {
-              loadNotifications();
+              loadHeaderData();
             }
           }}
         >

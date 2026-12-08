@@ -192,6 +192,9 @@ class WhatsAppSessionStatus(BaseModel):
     phone_number: Optional[str] = None
     push_name: Optional[str] = None
     single_session_mode: bool = False
+    daily_sent_count: int = 0
+    daily_send_limit: int = 50
+    provider: str = "waha"
 
 
 class WhatsAppSessionQRResponse(BaseModel):

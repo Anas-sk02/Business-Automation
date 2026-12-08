@@ -299,6 +299,11 @@ async def get_whatsapp_session_status(
 
     try:
         status_info = await svc.get_session_status(user_id)
+        try:
+            daily_sent_count = await svc.get_daily_send_count(user_id)
+        except Exception as quota_exc:
+            logger.debug(f"Daily send count notice for user {user_id}: {quota_exc}")
+            daily_sent_count = 0
 
         # Sync detected phone number to user's profile if connected
         if status_info.get("connected") and status_info.get("phone_number"):
@@ -310,7 +315,12 @@ async def get_whatsapp_session_status(
                 logger.debug(f"Profile whatsapp sync notice: {e}")
 
         return {
-            "data": WhatsAppSessionStatus(**status_info),
+            "data": WhatsAppSessionStatus(
+                **status_info,
+                daily_sent_count=daily_sent_count,
+                daily_send_limit=settings.DAILY_SEND_LIMIT,
+                provider=svc.provider,
+            ),
             "message": "WhatsApp session status retrieved",
         }
     except Exception as exc:
@@ -319,12 +329,19 @@ async def get_whatsapp_session_status(
             fallback_name = svc.resolve_session_name(user_id)
         except Exception:
             fallback_name = "default"
+        try:
+            daily_sent_count = await svc.get_daily_send_count(user_id)
+        except Exception:
+            daily_sent_count = 0
         return {
             "data": WhatsAppSessionStatus(
                 session_name=fallback_name,
                 status="SERVICE_UNAVAILABLE",
                 connected=False,
                 single_session_mode=(fallback_name == "default"),
+                daily_sent_count=daily_sent_count,
+                daily_send_limit=settings.DAILY_SEND_LIMIT,
+                provider=svc.provider,
             ),
             "message": "WhatsApp service is currently offline or unreachable",
         }

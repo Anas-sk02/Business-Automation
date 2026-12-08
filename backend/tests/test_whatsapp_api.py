@@ -553,14 +553,18 @@ def test_get_whatsapp_session_status_endpoint(client):
         "phone_number": "918087215103",
         "push_name": "Test User",
     }
-    with patch("backend.routers.whatsapp.WhatsAppService.get_session_status", new_callable=AsyncMock) as mock_stat:
+    with patch("backend.routers.whatsapp.WhatsAppService.get_session_status", new_callable=AsyncMock) as mock_stat, \
+         patch("backend.routers.whatsapp.WhatsAppService.get_daily_send_count", new_callable=AsyncMock) as mock_quota:
         mock_stat.return_value = mock_status
+        mock_quota.return_value = 7
         response = client.get("/api/whatsapp/session/status")
         assert response.status_code == 200
         res = response.json()
         assert res["data"]["connected"] is True
         assert res["data"]["phone_number"] == "918087215103"
         assert res["data"]["session_name"] == "user_useruuid123"
+        assert res["data"]["daily_sent_count"] == 7
+        assert res["data"]["daily_send_limit"] == 50
 
 
 def test_start_whatsapp_session_endpoint(client):

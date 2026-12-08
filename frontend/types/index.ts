@@ -731,6 +731,9 @@ export interface WhatsAppSessionStatus {
   phone_number?: string | null;
   push_name?: string | null;
   single_session_mode?: boolean;
+  daily_sent_count?: number;
+  daily_send_limit?: number;
+  provider?: string;
 }
 
 export interface WhatsAppSessionQRResponse {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ProfileSettings } from "@/components/settings/ProfileSettings";
 import { WhatsAppConnection } from "@/components/settings/WhatsAppConnection";
 import { SuppressionTable } from "@/components/settings/SuppressionTable";
@@ -10,6 +10,14 @@ type SettingsTab = "profile" | "whatsapp" | "suppression";
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
+
+  useEffect(() => {
+    const tabParam = new URLSearchParams(window.location.search).get("tab");
+    if (tabParam === "whatsapp" || tabParam === "suppression" || tabParam === "profile") {
+      const id = requestAnimationFrame(() => setActiveTab(tabParam));
+      return () => cancelAnimationFrame(id);
+    }
+  }, []);
 
   return (
     <div className="space-y-6">

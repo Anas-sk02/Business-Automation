@@ -285,4 +285,54 @@ test.describe("Phase 7 Regression Suite", () => {
     expect(monitors.getReport().consoleErrors).toEqual([]);
     expect(monitors.getReport().pageErrors).toEqual([]);
   });
+
+  test("[S1-02][DEC-03] Header status and daily quota pills reflect live API data instead of hardcoded WAHA 18/50", async ({ page }) => {
+    await signInAsTestUser(page);
+
+    // 1. Live backend check: never shows hardcoded 18 / 50 or fake WAHA Active
+    await page.goto("/today", { waitUntil: "networkidle" });
+    const statusPill = page.getByTestId("header-whatsapp-status");
+    const quotaPill = page.getByTestId("header-daily-quota");
+    await expect(statusPill).toBeVisible();
+    await expect(quotaPill).toBeVisible();
+    await expect(statusPill).not.toContainText("WAHA Active");
+    await expect(quotaPill).not.toContainText("18 / 50");
+    await expect(quotaPill).toContainText(/Today\s+\d+\s+\/\s+\d+/);
+
+    // Clicking status pill navigates directly to Settings WhatsApp tab
+    await statusPill.click();
+    await page.waitForURL("**/settings?tab=whatsapp");
+    await expect(page.locator('[role="tab"][aria-selected="true"]')).toContainText("WhatsApp Connection");
+
+    // 2. Intercepted unlinked state
+    await page.route("**/api/whatsapp/session/status", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            session_name: "default",
+            status: "NOT_CONNECTED",
+            connected: false,
+            single_session_mode: true,
+            daily_sent_count: 4,
+            daily_send_limit: 50,
+            provider: "waha",
+          },
+          message: "ok",
+        }),
+      });
+    });
+    await page.goto("/campaigns", { waitUntil: "networkidle" });
+    await expect(statusPill).toContainText("WhatsApp Unlinked");
+    await expect(quotaPill).toContainText("Today 4 / 50");
+
+    // Verify Light & Dark header contrast has zero axe-core serious/critical violations
+    const lightAxe = await new AxeBuilder({ page }).include("header").analyze();
+    expect(lightAxe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
+    await page.click('button[aria-label="Toggle theme"]');
+    await page.waitForTimeout(200);
+    const darkAxe = await new AxeBuilder({ page }).include("header").analyze();
+    expect(darkAxe.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual([]);
+  });
 });
