@@ -35,7 +35,7 @@ class FakeQuery:
         return self
 
     def eq(self, col, val):
-        self._filters.append((col, val))
+        self._filters.append(("eq", col, val))
         return self
 
     def lte(self, col, val):
@@ -48,6 +48,7 @@ class FakeQuery:
         return self
 
     def in_(self, col, val):
+        self._filters.append(("in", col, set(val)))
         return self
 
     def order(self, col, desc=False):
@@ -58,14 +59,24 @@ class FakeQuery:
         self._limit = count
         return self
 
+    def _matches(self, item):
+        for op, col, val in self._filters:
+            item_val = item.get(col)
+            if op == "eq" and item_val != val:
+                return False
+            if op == "in" and item_val not in val:
+                return False
+        return True
+
     def execute(self):
+        matched = [item for item in self._data if self._matches(item)]
         if self._update_data is not None:
-            updated = []
-            for item in self._data:
+            for item in matched:
                 item.update(self._update_data)
-                updated.append(item)
-            return MagicMock(data=updated)
-        return MagicMock(data=self._data)
+            return MagicMock(data=matched)
+        if self._limit is not None:
+            matched = matched[: self._limit]
+        return MagicMock(data=matched)
 
 
 class FakeSupabaseClient:
@@ -376,4 +387,104 @@ async def test_cancel_followups_scoped_to_campaign(fake_db):
     svc = FollowupService(db_client=fake_db)
     cancelled = await svc.cancel_followups("lead_123", reason="opted_out", campaign_id="camp_456")
     assert cancelled == 1
+
+
+@pytest.mark.anyio
+async def test_schedule_followups_respects_max_followups_key_and_zero(fake_db):
+    fake_db.tables["campaigns"][0]["whatsapp_settings"] = {
+        "followup_gap_days": 3,
+        "max_followups": 0,
+    }
+    svc = FollowupService(db_client=fake_db)
+    created_zero = await svc.schedule_followups("lead_123", "camp_456")
+    assert created_zero == []
+
+    fake_db.tables["campaigns"][0]["whatsapp_settings"] = {
+        "followup_gap_days": 3,
+        "max_followups": 2,
+    }
+    created_two = await svc.schedule_followups("lead_123", "camp_456")
+    assert len(created_two) == 2
+    assert [s["attempt_number"] for s in created_two] == [1, 2]
+
+
+@pytest.mark.anyio
+async def test_check_pending_followups_syncs_sent_and_expires_stale_unapproved_draft(fake_db):
+    eight_days_ago = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
+    one_hour_ago = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+
+    fake_db.set_table_data("leads", [
+        {
+            "id": "lead_sent",
+            "campaign_id": "camp_456",
+            "business_name": "Sent Biz",
+            "pipeline_stage": "followup_due",
+            "is_suppressed": False,
+        },
+        {
+            "id": "lead_stale",
+            "campaign_id": "camp_456",
+            "business_name": "Stale Biz",
+            "pipeline_stage": "followup_due",
+            "is_suppressed": False,
+            "last_contacted_at": eight_days_ago,
+            "next_followup_at": None,
+        },
+    ])
+    fake_db.set_table_data("followup_schedules", [
+        {
+            "id": "sched_sent",
+            "lead_id": "lead_sent",
+            "campaign_id": "camp_456",
+            "attempt_number": 1,
+            "scheduled_for": one_hour_ago,
+            "status": "pending",
+        },
+        {
+            "id": "sched_stale",
+            "lead_id": "lead_stale",
+            "campaign_id": "camp_456",
+            "attempt_number": 1,
+            "scheduled_for": eight_days_ago,
+            "status": "pending",
+        },
+    ])
+    fake_db.set_table_data("whatsapp_messages", [
+        {
+            "id": "msg_sent",
+            "lead_id": "lead_sent",
+            "direction": "outbound",
+            "followup_attempt": 1,
+            "status": "sent",
+        },
+        {
+            "id": "msg_stale_draft",
+            "lead_id": "lead_stale",
+            "direction": "outbound",
+            "followup_attempt": 1,
+            "status": "draft",
+        },
+    ])
+
+    mock_msg_gen = MagicMock()
+    mock_msg_gen.generate_draft = AsyncMock()
+    svc = FollowupService(db_client=fake_db, message_generator=mock_msg_gen)
+
+    with patch.object(FollowupService, "is_quiet_hours", return_value=False):
+        stats = await svc.check_pending_followups()
+
+    assert stats["checked"] == 2
+    assert stats["drafted"] == 0
+    assert stats["cancelled"] == 1
+    assert stats["exhausted"] == 1
+    mock_msg_gen.generate_draft.assert_not_called()
+
+    sched_by_id = {s["id"]: s for s in fake_db.tables["followup_schedules"]}
+    assert sched_by_id["sched_sent"]["status"] == "sent"
+    assert sched_by_id["sched_stale"]["status"] == "skipped"
+    assert sched_by_id["sched_stale"]["cancellation_reason"] == "draft_expired_unapproved"
+
+    lead_by_id = {l["id"]: l for l in fake_db.tables["leads"]}
+    assert lead_by_id["lead_stale"]["pipeline_stage"] == "no_response"
+
 

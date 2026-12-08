@@ -132,7 +132,10 @@ class FollowupService:
 
         wa_settings = campaign.get("whatsapp_settings") or {}
 
-        max_attempts = int(wa_settings.get("max_followup_attempts", 3))
+        raw_max = wa_settings.get("max_followups", wa_settings.get("max_followup_attempts", 3))
+        max_attempts = int(raw_max)
+        if max_attempts <= 0:
+            return []
         # Clamp max attempts between 1 and 3 per decisions.md Section 10
         max_attempts = max(1, min(max_attempts, 3))
         gap_days = int(wa_settings.get("followup_gap_days", 3))
@@ -273,6 +276,7 @@ class FollowupService:
         }
 
         if not schedules:
+            stats["exhausted"] = await self._check_exhausted_leads()
             return stats
 
         # Evaluate current time for quiet hours
@@ -329,7 +333,9 @@ class FollowupService:
                     continue
 
                 wa_settings = campaign.get("whatsapp_settings") or {}
-                max_attempts = int(wa_settings.get("max_followup_attempts", 3))
+                max_attempts = int(
+                    wa_settings.get("max_followups", wa_settings.get("max_followup_attempts", 3))
+                )
 
                 # Check if attempt exceeded campaign max
                 if attempt_number > max_attempts:
@@ -343,7 +349,7 @@ class FollowupService:
                 # 5. Check if an outbound message for this attempt already exists
                 existing_msg_res = (
                     self._db.table("whatsapp_messages")
-                    .select("id, status")
+                    .select("id, status, created_at")
                     .eq("lead_id", lead_id)
                     .eq("direction", "outbound")
                     .eq("followup_attempt", attempt_number)
@@ -355,6 +361,27 @@ class FollowupService:
                 ]
 
                 if active_msgs:
+                    sent_statuses = {"sent", "delivered", "read", "replied"}
+                    if any(m.get("status") in sent_statuses for m in active_msgs):
+                        # Reconcile pending schedule if the message was already sent
+                        self._db.table("followup_schedules").update({
+                            "status": "sent",
+                        }).eq("id", sched_id).execute()
+                    else:
+                        # Expire stale unapproved drafts (>7 days past due) so schedules don't stay pending indefinitely
+                        sched_dt: Optional[datetime] = None
+                        sched_for_raw = sched.get("scheduled_for")
+                        if sched_for_raw:
+                            try:
+                                sched_dt = datetime.fromisoformat(str(sched_for_raw).replace("Z", "+00:00"))
+                            except Exception:
+                                sched_dt = None
+                        if sched_dt and (now_utc - sched_dt) > timedelta(days=7):
+                            self._db.table("followup_schedules").update({
+                                "status": "skipped",
+                                "cancellation_reason": "draft_expired_unapproved",
+                            }).eq("id", sched_id).execute()
+                            stats["cancelled"] += 1
                     # Draft or sent message already created for this attempt; skip duplicate generation
                     continue
 
@@ -426,7 +453,7 @@ class FollowupService:
                 stats["errors"] += 1
 
         # 10. Check for exhausted leads with no response after final follow-up
-        await self._check_exhausted_leads()
+        stats["exhausted"] = await self._check_exhausted_leads()
 
         return stats
 
