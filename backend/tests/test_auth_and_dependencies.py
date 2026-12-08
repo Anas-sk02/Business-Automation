@@ -243,3 +243,64 @@ def test_get_owned_lead_success_when_owned():
         assert result == lead_record
 
 
+@pytest.mark.anyio
+async def test_get_current_user_async_non_blocking_concurrent():
+    """Verify multiple concurrent auth checks run asynchronously in parallel via AsyncClient."""
+    import asyncio
+    import time
+    from unittest.mock import AsyncMock
+    from backend import dependencies
+
+    dependencies._token_cache.clear()
+
+    async def fake_get(url, headers=None):
+        await asyncio.sleep(0.05)
+        token_suffix = headers["Authorization"].split()[-1]
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.json.return_value = {
+            "id": f"user-{token_suffix}",
+            "email": f"{token_suffix}@signalforge.ai",
+            "user_metadata": {"full_name": "Concurrent Tester"},
+        }
+        return resp
+
+    mock_client = MagicMock()
+    mock_client.get = AsyncMock(side_effect=fake_get)
+
+    with patch("backend.dependencies._get_auth_client", return_value=mock_client):
+        start = time.monotonic()
+        results = await asyncio.gather(
+            *[get_current_user(authorization=f"Bearer tok_{i}") for i in range(6)]
+        )
+        elapsed = time.monotonic() - start
+
+    dependencies._token_cache.clear()
+    assert len(results) == 6
+    assert results[0]["id"] == "user-tok_0"
+    assert results[5]["email"] == "tok_5@signalforge.ai"
+    # 6 x 50ms serialized would take >=0.30s; concurrent async finishes well under 0.25s
+    assert elapsed < 0.25
+
+
+@pytest.mark.anyio
+async def test_get_current_user_rejects_non_200_auth_response():
+    """Verify non-200 GoTrue auth response raises HTTP 401 without caching."""
+    from unittest.mock import AsyncMock
+    from backend import dependencies
+
+    dependencies._token_cache.clear()
+    mock_resp = MagicMock()
+    mock_resp.status_code = 401
+
+    mock_client = MagicMock()
+    mock_client.get = AsyncMock(return_value=mock_resp)
+
+    with patch("backend.dependencies._get_auth_client", return_value=mock_client):
+        with pytest.raises(HTTPException) as exc_info:
+            await get_current_user(authorization="Bearer bad_token_xyz")
+
+    assert exc_info.value.status_code == 401
+    assert len(dependencies._token_cache) == 0
+
+

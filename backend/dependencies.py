@@ -1,16 +1,40 @@
+import asyncio
+import hashlib
 import logging
+import time
 import uuid
-from typing import Optional, Dict, Any
+import weakref
+from typing import Optional, Dict, Any, Tuple
+import httpx
 from fastapi import Header, HTTPException, Depends
 
+from backend.config import settings
 from backend.database import supabase
 from backend.services.analytics import AnalyticsService
 
 logger = logging.getLogger("signalforge.auth")
 
+_AUTH_CACHE_TTL_SECONDS = 15.0
+_AUTH_CACHE_MAX_SIZE = 256
+_auth_clients: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient]" = weakref.WeakKeyDictionary()
+_token_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+
+
+def _get_auth_client() -> httpx.AsyncClient:
+    """Return a per-event-loop persistent async HTTP client for Supabase GoTrue auth."""
+    loop = asyncio.get_running_loop()
+    client = _auth_clients.get(loop)
+    if client is None or client.is_closed:
+        client = httpx.AsyncClient(
+            timeout=httpx.Timeout(connect=5.0, read=10.0, write=5.0, pool=5.0),
+            limits=httpx.Limits(max_connections=32, max_keepalive_connections=16),
+        )
+        _auth_clients[loop] = client
+    return client
+
 
 async def get_current_user(authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
-    """Validate Supabase JWT from Authorization header and return authenticated user details."""
+    """Validate Supabase JWT asynchronously without blocking the FastAPI event loop."""
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=401,
@@ -26,20 +50,44 @@ async def get_current_user(authorization: Optional[str] = Header(default=None)) 
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    cache_key = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    now_mono = time.monotonic()
+    cached = _token_cache.get(cache_key)
+    if cached and cached[0] > now_mono:
+        return dict(cached[1])
+
+    auth_url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/user"
+    headers = {
+        "apikey": settings.SUPABASE_SERVICE_KEY,
+        "Authorization": f"Bearer {token}",
+    }
+
     try:
-        user_response = supabase.auth.get_user(token)
-        if not user_response or not user_response.user:
+        client = _get_auth_client()
+        response = await client.get(auth_url, headers=headers)
+        if response.status_code != 200:
             raise HTTPException(
                 status_code=401,
                 detail="Invalid or expired token",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-        user = user_response.user
-        return {
-            "id": str(user.id),
-            "email": user.email or "",
-            "metadata": user.user_metadata or {},
+        payload = response.json()
+        user_id = payload.get("id") if isinstance(payload, dict) else None
+        if not user_id:
+            raise HTTPException(
+                status_code=401,
+                detail="Invalid or expired token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        user_data: Dict[str, Any] = {
+            "id": str(user_id),
+            "email": payload.get("email") or "",
+            "metadata": payload.get("user_metadata") or {},
         }
+        if len(_token_cache) >= _AUTH_CACHE_MAX_SIZE:
+            _token_cache.clear()
+        _token_cache[cache_key] = (now_mono + _AUTH_CACHE_TTL_SECONDS, user_data)
+        return dict(user_data)
     except HTTPException:
         raise
     except Exception as exc:
