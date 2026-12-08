@@ -459,4 +459,13 @@ test.describe("Phase 7 Regression Suite", () => {
     await expect(page.locator("main").getByText("Follow-up due", { exact: true })).toBeVisible();
     await expect(page.locator("main").getByText("Contacted", { exact: true })).toHaveCount(0);
   });
+
+  test("[S1-04][DEC-04] Templates page shows honest built-in playbooks with zero fake approval status or timestamps", async ({ page }) => {
+    await signInAsTestUser(page);
+    await page.goto("/templates", { waitUntil: "networkidle" });
+    await expect(page.locator("main").getByText("Built-in Outreach Playbooks")).toBeVisible();
+    await expect(page.locator("main").getByText("WAHA active")).toBeVisible();
+    await expect(page.locator("main").getByText("Waiting for approval")).toHaveCount(0);
+    await expect(page.locator("main").getByText(/25 Oct 2026|2 Nov 2026/)).toHaveCount(0);
+  });
 });
