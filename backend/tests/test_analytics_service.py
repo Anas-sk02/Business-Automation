@@ -387,8 +387,45 @@ async def test_funnel_audited_matches_kpi_and_handles_no_website_qualified(servi
     funnel_map = {s.name: s for s in res.funnel}
 
     assert res.kpis.total_audited == 1
+    assert res.kpis.total_scored == 4
     assert funnel_map["Audited"].count == 1
     assert funnel_map["Qualified"].count == 3
     assert funnel_map["Qualified"].conversion_rate == 75.0  # 3 / 4 Found, not clamped 100%
+
+
+@pytest.mark.anyio
+async def test_campaign_analytics_counts_all_scored_leads_beyond_100(service, mock_db):
+    """Verify total_scored counts all scored leads in campaigns exceeding 100 leads."""
+    camp_id = "camp-big-150"
+    # 130 scored leads (110 low score <60, 20 qualified >=60) + 20 unscored (fit_score=None)
+    mock_leads = [
+        {"id": f"l-{i}", "campaign_id": camp_id, "pipeline_stage": "discovered", "fit_score": 40, "is_suppressed": False}
+        for i in range(110)
+    ] + [
+        {"id": f"q-{i}", "campaign_id": camp_id, "pipeline_stage": "qualified", "fit_score": 80, "is_suppressed": False}
+        for i in range(20)
+    ] + [
+        {"id": f"u-{i}", "campaign_id": camp_id, "pipeline_stage": "discovered", "fit_score": None, "is_suppressed": False}
+        for i in range(20)
+    ]
+
+    def table_router(table_name):
+        q = MagicMock()
+        if table_name == "campaigns":
+            q.select.return_value.eq.return_value.eq.return_value.execute.return_value = MagicMock(
+                data=[{"id": camp_id, "name": "Large Campaign"}]
+            )
+        elif table_name == "leads":
+            q.select.return_value.in_.return_value.execute.return_value = MagicMock(data=mock_leads)
+        elif table_name in ("website_audits", "whatsapp_messages", "api_costs"):
+            q.select.return_value.in_.return_value.execute.return_value = MagicMock(data=[])
+        return q
+
+    mock_db.table.side_effect = table_router
+
+    res = await service.get_campaign_analytics(user_id="user-1", campaign_id=camp_id)
+    assert res.kpis.total_leads_found == 150
+    assert res.kpis.total_scored == 130
+    assert res.kpis.total_qualified == 20
 
 

@@ -632,6 +632,7 @@ export interface AnalyticsKPIs {
   total_campaigns: number;
   total_leads_found: number;
   total_audited: number;
+  total_scored?: number;
   total_qualified: number;
   total_messages_sent: number;
   total_deals_won: number;

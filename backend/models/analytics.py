@@ -63,6 +63,7 @@ class AnalyticsKPIs(BaseModel):
     total_campaigns: int = Field(0, ge=0, description="Total campaigns owned by the user")
     total_leads_found: int = Field(0, ge=0, description="Total raw leads discovered across campaigns")
     total_audited: int = Field(0, ge=0, description="Total leads with completed website audits")
+    total_scored: int = Field(0, ge=0, description="Total leads with fit scores calculated")
     total_qualified: int = Field(0, ge=0, description="Total leads that meet qualification threshold")
     total_messages_sent: int = Field(0, ge=0, description="Total WhatsApp messages sent")
     total_deals_won: int = Field(0, ge=0, description="Total leads in won pipeline stage")

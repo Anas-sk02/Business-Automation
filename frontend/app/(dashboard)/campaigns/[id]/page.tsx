@@ -7,11 +7,9 @@ import { api } from "@/lib/api";
 import type {
   Campaign,
   ResponseEnvelope,
-  PaginatedEnvelope,
   CampaignStatus,
   StartDiscoveryResponse,
   DiscoveryStatus,
-  Lead,
   CampaignAnalyticsResponse,
   TaskListResponse,
 } from "@/types";
@@ -127,30 +125,17 @@ function CampaignDetailContent({
   });
 
   const loadProgressStats = useCallback(async () => {
-    const [analyticsRes, leadsRes, tasksRes] = await Promise.allSettled([
+    const [analyticsRes, tasksRes] = await Promise.allSettled([
       api.get<ResponseEnvelope<CampaignAnalyticsResponse>>(`/api/analytics/campaign/${campaignId}`),
-      api.get<PaginatedEnvelope<Lead>>(`/api/campaigns/${campaignId}/leads`, { page: 1, page_size: 100 }),
       api.get<ResponseEnvelope<TaskListResponse>>("/api/tasks"),
     ]);
 
-    const auditedCount =
-      analyticsRes.status === "fulfilled"
-        ? analyticsRes.value.data?.kpis?.total_audited ?? 0
-        : 0;
-    const sentCount =
-      analyticsRes.status === "fulfilled"
-        ? analyticsRes.value.data?.kpis?.total_messages_sent ?? 0
-        : 0;
-    const qualifiedMin =
-      analyticsRes.status === "fulfilled"
-        ? analyticsRes.value.data?.kpis?.total_qualified ?? 0
-        : 0;
-
-    const scoredFromLeads =
-      leadsRes.status === "fulfilled"
-        ? (leadsRes.value.data || []).filter((l) => l.fit_score != null).length
-        : 0;
-    const scoredCount = Math.max(scoredFromLeads, qualifiedMin);
+    const analyticsKpis =
+      analyticsRes.status === "fulfilled" ? analyticsRes.value.data?.kpis : undefined;
+    const auditedCount = analyticsKpis?.total_audited ?? 0;
+    const sentCount = analyticsKpis?.total_messages_sent ?? 0;
+    const qualifiedMin = analyticsKpis?.total_qualified ?? 0;
+    const scoredCount = Math.max(analyticsKpis?.total_scored ?? 0, qualifiedMin);
 
     const pendingApprovalCount =
       tasksRes.status === "fulfilled"

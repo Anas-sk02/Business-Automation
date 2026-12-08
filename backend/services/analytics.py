@@ -229,11 +229,14 @@ class AnalyticsService:
         # 3. Cost Metrics
         costs = self._compute_costs(campaign_ids, qualified_count, won_count, from_date, to_date)
 
+        scored_count = sum(1 for l in leads if l.get("fit_score") is not None)
+
         # 4. Top-level KPIs
         kpis = AnalyticsKPIs(
             total_campaigns=total_campaigns,
             total_leads_found=len(leads),
             total_audited=len(audited_lead_ids),
+            total_scored=scored_count,
             total_qualified=qualified_count,
             total_messages_sent=messaging.total_sent,
             total_deals_won=won_count,
@@ -590,6 +593,7 @@ class AnalyticsService:
             total_campaigns=0,
             total_leads_found=0,
             total_audited=0,
+            total_scored=0,
             total_qualified=0,
             total_messages_sent=0,
             total_deals_won=0,
