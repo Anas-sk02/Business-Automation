@@ -54,6 +54,7 @@ export default function NewCampaignPage() {
 
   const [followupGapDays, setFollowupGapDays] = useState<number>(3);
   const [maxFollowups, setMaxFollowups] = useState<number>(3);
+  const [whatsappOnly, setWhatsappOnly] = useState<boolean>(true);
   const [quietHoursStart, setQuietHoursStart] = useState("21:00");
   const [quietHoursEnd, setQuietHoursEnd] = useState("09:00");
   const [maxBudget, setMaxBudget] = useState<string>("0");
@@ -159,9 +160,11 @@ export default function NewCampaignPage() {
         auto_send_after_approval: false,
         followup_gap_days: parsedFollowupGap,
         max_followups: parsedMaxFollowups,
+        whatsapp_only: whatsappOnly,
         quiet_hours_start: quietHoursStart || "21:00",
         quiet_hours_end: quietHoursEnd || "09:00",
       },
+      whatsapp_only: whatsappOnly,
       max_budget: parsedBudget,
     };
 
@@ -528,6 +531,29 @@ export default function NewCampaignPage() {
                 <span>No budget set. Spending will not be capped.</span>
               </div>
             )}
+          </div>
+
+          <div className="md:col-span-2 pt-2">
+            <label
+              htmlFor="camp-whatsapp-only"
+              className="flex items-start gap-3 p-3.5 rounded-md border border-border bg-muted/20 cursor-pointer hover:bg-muted/40 transition-colors"
+            >
+              <input
+                id="camp-whatsapp-only"
+                type="checkbox"
+                checked={whatsappOnly}
+                onChange={(e) => setWhatsappOnly(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-border accent-primary shrink-0"
+              />
+              <div className="space-y-0.5">
+                <div className="text-xs font-medium text-foreground">
+                  Collect WhatsApp-reachable mobile numbers only
+                </div>
+                <div className="text-[11px] text-muted-foreground leading-relaxed">
+                  Automatically skips landline numbers (e.g., 0712 / 022), toll-free numbers, and businesses without a phone number during discovery.
+                </div>
+              </div>
+            </label>
           </div>
         </div>
       </section>

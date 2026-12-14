@@ -16,6 +16,7 @@ import re
 from typing import Any, Dict, List, Optional, Set, Union
 
 from backend.models.analysis import ScoreBreakdown, ScoreResult, VerificationResult
+from backend.services.discovery import DiscoveryService
 
 QUALIFY_SCORE: int = 60
 INVALID_PLACEHOLDERS: Set[str] = {"none", "null", "n/a", "not listed", "unknown", "not found", "undefined", ""}
@@ -242,15 +243,43 @@ class ScoringService:
             return 0, "No email or contact form found (+0)"
 
     @classmethod
+    def _resolve_phone_reachability(cls, lead: Dict[str, Any]) -> tuple[bool, str, str]:
+        """Return (is_whatsapp_reachable, phone_type, whatsapp_status)."""
+        raw_phone = lead.get("phone")
+        if not cls._is_valid_phone(raw_phone):
+            return False, "unknown", "unknown"
+
+        wa_status = str(lead.get("whatsapp_status") or "unknown").lower()
+        explicit_type = str(lead.get("phone_type") or "").lower()
+        if explicit_type in ("mobile", "fixed_line", "toll_free"):
+            phone_type = explicit_type
+        else:
+            _, phone_type = DiscoveryService.classify_phone(str(raw_phone))
+
+        if not DiscoveryService.is_whatsapp_reachable_phone_type(phone_type) or wa_status == "landline":
+            return False, phone_type if phone_type != "unknown" else "fixed_line", "landline"
+        if wa_status == "not_registered":
+            return False, phone_type, wa_status
+        return True, phone_type, wa_status
+
+    @classmethod
     def _calculate_phone(
         cls,
         lead: Dict[str, Any],
     ) -> tuple[int, str]:
-        """Component 6: Phone available (max 10 points)."""
-        if cls._is_valid_phone(lead.get("phone")):
-            return 10, "Valid phone available (+10)"
-        else:
+        """Component 6: Phone available and WhatsApp reachable (max 10 points)."""
+        if not cls._is_valid_phone(lead.get("phone")):
             return 0, "No phone number: cannot be messaged on WhatsApp (+0)"
+
+        is_reachable, _, wa_status = cls._resolve_phone_reachability(lead)
+        if not is_reachable:
+            if wa_status == "not_registered":
+                return 0, "Phone number is not registered on WhatsApp (+0)"
+            return 0, "Landline or toll-free number: cannot be messaged on WhatsApp (+0)"
+
+        if wa_status == "verified":
+            return 10, "WhatsApp-verified mobile phone available (+10)"
+        return 10, "Valid mobile phone available (+10)"
 
     @classmethod
     def _calculate_rating(
@@ -327,11 +356,11 @@ class ScoringService:
         fit_score = min(100, max(0, raw_total))
 
         # Phone and WhatsApp qualifications
-        has_valid_phone = cls._is_valid_phone(lead.get("phone"))
+        has_valid_phone, _, _ = cls._resolve_phone_reachability(lead)
         is_suppressed = bool(lead.get("is_suppressed"))
         contactable_via_whatsapp = has_valid_phone and not is_suppressed
 
-        # Per decisions.md Section 6: "No valid phone: the score is still computed,
+        # Per decisions.md Section 6: "No valid phone (or landline/non-WhatsApp): the score is still computed,
         # but the lead is flagged 'not contactable via WhatsApp' and can never reach qualified."
         qualifies = (fit_score >= QUALIFY_SCORE) and has_valid_phone
 

@@ -191,7 +191,7 @@ async def test_qualifying_lead_transitions_to_qualified(mock_ai_client):
             "business_name": "Apex Plumbing",
             "category": "Plumber",
             "address": "10 Broadmead, Bristol",
-            "phone": "+44 117 900 1234",
+            "phone": "+44 7911 123456",
             "email": "info@apexplumbing.co.uk",
             "rating": 4.8,
             "website_url": "https://apexplumbing.co.uk",
@@ -363,7 +363,7 @@ async def test_advanced_pipeline_stages_do_not_regress(mock_ai_client):
             "business_name": "Apex Plumbing",
             "category": "Plumber",
             "address": "10 Broadmead, Bristol",
-            "phone": "+44 117 900 1234",
+            "phone": "+44 7911 123456",
             "rating": 4.8,
             "website_url": "https://apexplumbing.co.uk",
             "pipeline_stage": "contacted",  # Already contacted
@@ -490,7 +490,7 @@ async def test_no_website_lead_analysis_handles_empty_audit(mock_ai_client):
             "business_name": "Local Independent Builder",
             "category": "Building Contractor",
             "address": "42 High St, Bristol",
-            "phone": "+44 117 999 4444",
+            "phone": "+44 7911 654321",
             "email": None,
             "rating": 4.5,
             "website_url": None,  # No website
@@ -708,7 +708,7 @@ async def test_analyze_lead_db_update_failure_raises_analysis_error(mock_ai_clie
             "business_name": "Apex Plumbing",
             "category": "Plumber",
             "address": "10 Broadmead, Bristol",
-            "phone": "+44 117 900 1234",
+            "phone": "+44 7911 123456",
             "rating": 4.8,
             "pipeline_stage": "researched",
             "campaigns": {

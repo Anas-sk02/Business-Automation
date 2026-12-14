@@ -335,6 +335,7 @@ function LeadDetailContent({
 
   // Audit trigger state
   const [isAuditing, setIsAuditing] = useState(false);
+  const [isVerifyingWhatsApp, setIsVerifyingWhatsApp] = useState(false);
   const [auditMessage, setAuditMessage] = useState<string | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
 
@@ -661,6 +662,31 @@ function LeadDetailContent({
     }
   };
 
+  const handleVerifyLeadWhatsApp = async () => {
+    if (!lead?.phone) return;
+    setIsVerifyingWhatsApp(true);
+    try {
+      const res = await api.post<
+        ResponseEnvelope<{ whatsapp_status: "verified" | "not_registered" | "landline" | "unknown"; phone_type: "mobile" | "fixed_line" | "toll_free" | "unknown" }>
+      >(`/api/leads/${leadId}/verify-whatsapp`);
+      if (res?.data) {
+        setLead((prev) =>
+          prev
+            ? {
+                ...prev,
+                whatsapp_status: res.data.whatsapp_status,
+                phone_type: res.data.phone_type,
+              }
+            : null
+        );
+      }
+    } catch {
+      // Non-blocking
+    } finally {
+      setIsVerifyingWhatsApp(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -786,7 +812,43 @@ function LeadDetailContent({
               <span className="text-muted-foreground">Website: Not listed</span>
             )}
             <span>·</span>
-            <span className="whitespace-nowrap">{lead.phone ? lead.phone : "Phone: Not listed"}</span>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span>{lead.phone ? lead.phone : "Phone: Not listed"}</span>
+              {lead.phone && lead.whatsapp_status === "verified" && (
+                <span className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium bg-good-soft text-good border border-good/30">
+                  <Check className="size-3" />
+                  WhatsApp Verified
+                </span>
+              )}
+              {lead.phone && lead.whatsapp_status === "not_registered" && (
+                <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-problem-soft text-problem border border-problem/30">
+                  Not on WhatsApp
+                </span>
+              )}
+              {lead.phone &&
+                (lead.phone_type === "fixed_line" ||
+                  lead.phone_type === "toll_free" ||
+                  lead.whatsapp_status === "landline") && (
+                  <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-muted text-muted-foreground border border-border">
+                    Landline (no WhatsApp)
+                  </span>
+                )}
+              {lead.phone &&
+                lead.whatsapp_status !== "verified" &&
+                lead.whatsapp_status !== "not_registered" &&
+                lead.whatsapp_status !== "landline" &&
+                lead.phone_type !== "fixed_line" &&
+                lead.phone_type !== "toll_free" && (
+                  <button
+                    type="button"
+                    onClick={handleVerifyLeadWhatsApp}
+                    disabled={isVerifyingWhatsApp}
+                    className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
+                  >
+                    {isVerifyingWhatsApp ? "Checking WhatsApp..." : "Check WhatsApp"}
+                  </button>
+                )}
+            </span>
           </div>
         </div>
 
@@ -930,7 +992,21 @@ function LeadDetailContent({
 
             {/* Tab: WhatsApp */}
             {activeTab === "whatsapp" && (
-              <WhatsAppChat
+              <div className="space-y-3">
+                {(lead.phone_type === "fixed_line" ||
+                  lead.phone_type === "toll_free" ||
+                  lead.whatsapp_status === "landline" ||
+                  lead.whatsapp_status === "not_registered") && (
+                  <div className="rounded-md border border-caution/30 bg-caution-soft px-3 py-2 text-xs text-caution flex items-center gap-2">
+                    <AlertCircle className="size-4 shrink-0" />
+                    <span>
+                      {lead.whatsapp_status === "not_registered"
+                        ? "This mobile number is not registered on WhatsApp."
+                        : "This number appears to be a landline or toll-free line and cannot receive WhatsApp messages."}
+                    </span>
+                  </div>
+                )}
+                <WhatsAppChat
                 leadId={lead.id}
                 leadName={lead.business_name}
                 recipientPhone={lead.phone}
@@ -943,6 +1019,7 @@ function LeadDetailContent({
                   )
                 }
               />
+              </div>
             )}
 
             {/* Tab: Tasks */}

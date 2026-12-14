@@ -10,16 +10,17 @@ and automatic pipeline stage progression conforming to:
 """
 
 from datetime import datetime, time, timezone
+import asyncio
 import base64
 import logging
 import re
 import sys
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 import httpx
 
 from backend.config import settings
-from backend.database import get_supabase_client
+from backend.database import get_supabase_client, has_migration_003_columns
 from backend.models.whatsapp import (
     MessageDirection,
     MessageStatus,
@@ -837,3 +838,209 @@ class WhatsAppService:
             sent_at=now_dt,
             cost_inr=cost_inr,
         )
+
+    async def check_number_on_whatsapp(
+        self,
+        phone: Optional[str],
+        user_id: str,
+        session_override: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Classify line type and verify via WAHA whether a phone number is registered on WhatsApp."""
+        e164, phone_type = DiscoveryService.classify_phone(phone)
+        if not e164:
+            return {
+                "phone": None,
+                "phone_type": "unknown",
+                "whatsapp_status": "unknown",
+                "number_exists": None,
+            }
+        if not DiscoveryService.is_whatsapp_reachable_phone_type(phone_type):
+            return {
+                "phone": e164,
+                "phone_type": phone_type,
+                "whatsapp_status": "landline",
+                "number_exists": False,
+            }
+        if self.provider != "waha":
+            return {
+                "phone": e164,
+                "phone_type": phone_type,
+                "whatsapp_status": "unknown",
+                "number_exists": None,
+            }
+
+        session_name = session_override or self.resolve_session_name(user_id)
+        digits = re.sub(r"\D", "", e164)
+        base_url = settings.WAHA_BASE_URL.rstrip("/")
+        headers = {"Content-Type": "application/json"}
+        if settings.WAHA_API_KEY:
+            headers["X-Api-Key"] = settings.WAHA_API_KEY
+
+        async def _check(client: httpx.AsyncClient) -> Dict[str, Any]:
+            try:
+                resp = await client.get(
+                    f"{base_url}/api/contacts/check-exists",
+                    params={"phone": digits, "session": session_name},
+                    headers=headers,
+                    timeout=httpx.Timeout(8.0, connect=1.5),
+                )
+                if resp.status_code == 200:
+                    payload = resp.json() if resp.content else {}
+                    if isinstance(payload, dict) and isinstance(payload.get("numberExists"), bool):
+                        exists = bool(payload["numberExists"])
+                        return {
+                            "phone": e164,
+                            "phone_type": phone_type,
+                            "whatsapp_status": "verified" if exists else "not_registered",
+                            "number_exists": exists,
+                            "chat_id": payload.get("chatId"),
+                        }
+                elif resp.status_code in (401, 403):
+                    logger.warning("WAHA rejected check-exists with HTTP %s", resp.status_code)
+            except Exception as exc:
+                logger.debug("WAHA check-exists failed for %s: %s", e164, exc)
+
+            return {
+                "phone": e164,
+                "phone_type": phone_type,
+                "whatsapp_status": "unknown",
+                "number_exists": None,
+            }
+
+        if self._http:
+            return await _check(self._http)
+        async with httpx.AsyncClient() as client:
+            return await _check(client)
+
+    async def verify_single_lead(
+        self,
+        lead_id: str,
+        user_id: str,
+        session_override: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Verify and optionally persist WhatsApp registration status for a single owned lead."""
+        lead_res = (
+            self._db.table("leads")
+            .select("id, campaign_id, phone, campaigns!inner(user_id)")
+            .eq("id", lead_id)
+            .eq("campaigns.user_id", user_id)
+            .execute()
+        )
+        if not lead_res.data:
+            raise ValueError(f"Lead '{lead_id}' not found or unowned")
+
+        lead = lead_res.data[0]
+        check_res = await self.check_number_on_whatsapp(
+            lead.get("phone"),
+            user_id=user_id,
+            session_override=session_override,
+        )
+        now_iso = datetime.now(timezone.utc).isoformat()
+        schema_caps = has_migration_003_columns(self._db)
+        if schema_caps["leads_wa"]:
+            self._db.table("leads").update({
+                "phone_type": check_res["phone_type"],
+                "whatsapp_status": check_res["whatsapp_status"],
+                "whatsapp_checked_at": now_iso,
+            }).eq("id", lead_id).execute()
+
+        return {"lead_id": lead_id, **check_res, "persisted": schema_caps["leads_wa"]}
+
+    async def verify_campaign_leads(
+        self,
+        campaign_id: str,
+        user_id: str,
+        limit: int = 100,
+    ) -> Dict[str, Any]:
+        """Verify mobile phone numbers in a campaign against WAHA and flag landlines."""
+        camp_res = (
+            self._db.table("campaigns")
+            .select("id")
+            .eq("id", campaign_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        if not camp_res.data:
+            raise ValueError(f"Campaign '{campaign_id}' not found or unowned")
+
+        status_info = await self.get_session_status(user_id)
+        session_connected = bool(status_info.get("connected"))
+        session_name = status_info.get("session_name") or self.resolve_session_name(user_id)
+
+        leads_res = (
+            self._db.table("leads")
+            .select("id, phone, is_suppressed")
+            .eq("campaign_id", campaign_id)
+            .limit(limit)
+            .execute()
+        )
+        rows = leads_res.data or []
+        schema_caps = has_migration_003_columns(self._db)
+        persist_cols = schema_caps["leads_wa"]
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        stats = {
+            "connected": session_connected,
+            "session_name": session_name,
+            "checked": 0,
+            "verified": 0,
+            "not_registered": 0,
+            "landlines_flagged": 0,
+            "unknown": 0,
+            "persisted": persist_cols,
+        }
+
+        sem = asyncio.Semaphore(5)
+
+        async def _verify_row(row: Dict[str, Any]) -> None:
+            lead_id = row["id"]
+            phone = row.get("phone")
+            e164, phone_type = DiscoveryService.classify_phone(phone)
+            if not e164:
+                return
+
+            if not DiscoveryService.is_whatsapp_reachable_phone_type(phone_type):
+                stats["checked"] += 1
+                stats["landlines_flagged"] += 1
+                if persist_cols:
+                    self._db.table("leads").update({
+                        "phone_type": phone_type,
+                        "whatsapp_status": "landline",
+                        "whatsapp_checked_at": now_iso,
+                    }).eq("id", lead_id).execute()
+                return
+
+            if not session_connected:
+                stats["checked"] += 1
+                stats["unknown"] += 1
+                if persist_cols:
+                    self._db.table("leads").update({
+                        "phone_type": phone_type,
+                    }).eq("id", lead_id).execute()
+                return
+
+            async with sem:
+                res = await self.check_number_on_whatsapp(
+                    e164,
+                    user_id=user_id,
+                    session_override=session_name,
+                )
+
+            stats["checked"] += 1
+            wa_stat = res["whatsapp_status"]
+            if wa_stat == "verified":
+                stats["verified"] += 1
+            elif wa_stat == "not_registered":
+                stats["not_registered"] += 1
+            else:
+                stats["unknown"] += 1
+
+            if persist_cols:
+                self._db.table("leads").update({
+                    "phone_type": res["phone_type"],
+                    "whatsapp_status": wa_stat,
+                    "whatsapp_checked_at": now_iso,
+                }).eq("id", lead_id).execute()
+
+        await asyncio.gather(*[_verify_row(r) for r in rows])
+        return stats

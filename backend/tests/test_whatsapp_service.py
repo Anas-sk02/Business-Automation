@@ -570,3 +570,39 @@ async def test_session_surfaces_auth_error_on_waha_401(base_db):
     with pytest.raises(WhatsAppDeliveryError, match="WAHA authentication failed"):
         await service.start_session("user_xyz")
 
+
+@pytest.mark.anyio
+async def test_check_number_on_whatsapp_classifies_landline_and_waha_responses(base_db):
+    """Verify landline is rejected locally and WAHA check-exists parses numberExists accurately."""
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    resp_yes = MagicMock(spec=httpx.Response)
+    resp_yes.status_code = 200
+    resp_yes.content = b'{"numberExists": true, "chatId": "919960264949@c.us"}'
+    resp_yes.json.return_value = {"numberExists": True, "chatId": "919960264949@c.us"}
+
+    resp_no = MagicMock(spec=httpx.Response)
+    resp_no.status_code = 200
+    resp_no.content = b'{"numberExists": false}'
+    resp_no.json.return_value = {"numberExists": False}
+
+    mock_client.get.side_effect = [resp_yes, resp_no]
+    service = WhatsAppService(db_client=base_db, http_client=mock_client, provider="waha")
+
+    # 1. Landline flagged without calling WAHA
+    landline_res = await service.check_number_on_whatsapp("+917122550011", "user_xyz")
+    assert landline_res["phone_type"] == "fixed_line"
+    assert landline_res["whatsapp_status"] == "landline"
+    assert landline_res["number_exists"] is False
+    mock_client.get.assert_not_called()
+
+    # 2. Mobile registered on WhatsApp
+    yes_res = await service.check_number_on_whatsapp("+919960264949", "user_xyz")
+    assert yes_res["phone_type"] == "mobile"
+    assert yes_res["whatsapp_status"] == "verified"
+    assert yes_res["number_exists"] is True
+
+    # 3. Mobile not registered on WhatsApp
+    no_res = await service.check_number_on_whatsapp("+919822011111", "user_xyz")
+    assert no_res["whatsapp_status"] == "not_registered"
+    assert no_res["number_exists"] is False
+

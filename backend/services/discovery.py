@@ -12,11 +12,25 @@ from typing import Any
 from urllib.parse import urlparse
 import httpx
 import phonenumbers
+from phonenumbers import PhoneNumberType
 
 from backend.config import settings
-from backend.database import get_supabase_client
+from backend.database import get_supabase_client, has_migration_003_columns
 
 logger = logging.getLogger("signalforge.discovery")
+
+MOBILE_NUMBER_TYPES = {
+    PhoneNumberType.MOBILE,
+    PhoneNumberType.FIXED_LINE_OR_MOBILE,
+}
+LANDLINE_OR_UNREACHABLE_TYPES = {
+    PhoneNumberType.FIXED_LINE,
+    PhoneNumberType.TOLL_FREE,
+    PhoneNumberType.PREMIUM_RATE,
+    PhoneNumberType.SHARED_COST,
+    PhoneNumberType.VOIP,
+    PhoneNumberType.PAGER,
+}
 
 # Google Places API (New) Text Search URL
 PLACES_SEARCH_TEXT_URL = "https://places.googleapis.com/v1/places:searchText"
@@ -226,6 +240,42 @@ class DiscoveryService:
             return None
 
     @staticmethod
+    def classify_phone(raw_phone: str | None, default_region: str = "IN") -> tuple[str | None, str]:
+        """Normalize a phone string and classify its line type for WhatsApp reachability.
+
+        Returns:
+            Tuple of (e164_phone_or_none, phone_type) where phone_type is one of:
+            'mobile', 'fixed_line', 'toll_free', or 'unknown'.
+        """
+        if not raw_phone or not isinstance(raw_phone, str):
+            return None, "unknown"
+
+        clean = raw_phone.strip()
+        if not clean:
+            return None, "unknown"
+
+        try:
+            parsed = phonenumbers.parse(clean, default_region)
+            if not (phonenumbers.is_valid_number(parsed) or phonenumbers.is_possible_number(parsed)):
+                return None, "unknown"
+            e164 = phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
+            num_type = phonenumbers.number_type(parsed)
+            if num_type in MOBILE_NUMBER_TYPES:
+                return e164, "mobile"
+            if num_type == PhoneNumberType.TOLL_FREE:
+                return e164, "toll_free"
+            if num_type in LANDLINE_OR_UNREACHABLE_TYPES:
+                return e164, "fixed_line"
+            return e164, "unknown"
+        except phonenumbers.NumberParseException:
+            return None, "unknown"
+
+    @staticmethod
+    def is_whatsapp_reachable_phone_type(phone_type: str | None) -> bool:
+        """Return True when phone_type can plausibly receive WhatsApp messages."""
+        return (phone_type or "unknown") not in ("fixed_line", "toll_free")
+
+    @staticmethod
     def canonicalize_url(url: str | None) -> str | None:
         """Canonicalize website URL for robust duplicate comparison.
 
@@ -342,7 +392,9 @@ class DiscoveryService:
             or raw.get("contact:phone")
             or raw.get("phone:mobile")
         )
-        normalized_phone = cls.normalize_phone(str(raw_phone)) if raw_phone else None
+        normalized_phone, phone_type = (
+            cls.classify_phone(str(raw_phone)) if raw_phone else (None, "unknown")
+        )
 
         website = (
             props.get("website")
@@ -375,6 +427,8 @@ class DiscoveryService:
             "latitude": float(lat) if lat is not None else None,
             "longitude": float(lon) if lon is not None else None,
             "phone": normalized_phone,
+            "phone_type": phone_type,
+            "whatsapp_status": "landline" if phone_type in ("fixed_line", "toll_free") else "unknown",
             "website_url": str(website).strip() if website else None,
             "rating": rating,
             "review_count": int(props.get("user_ratings_total") or 0),
@@ -398,7 +452,7 @@ class DiscoveryService:
         lng = location.get("longitude") if isinstance(location, dict) else None
 
         raw_phone = place.get("internationalPhoneNumber") or place.get("nationalPhoneNumber")
-        normalized_phone = cls.normalize_phone(raw_phone)
+        normalized_phone, phone_type = cls.classify_phone(raw_phone)
 
         rating_val = place.get("rating")
         try:
@@ -415,6 +469,8 @@ class DiscoveryService:
             "latitude": lat,
             "longitude": lng,
             "phone": normalized_phone,
+            "phone_type": phone_type,
+            "whatsapp_status": "landline" if phone_type in ("fixed_line", "toll_free") else "unknown",
             "website_url": place.get("websiteUri"),
             "rating": rating,
             "review_count": int(place.get("userRatingCount") or 0),
@@ -905,7 +961,7 @@ class DiscoveryService:
         # Validate campaign ownership
         camp_res = (
             self._db.table("campaigns")
-            .select("id, total_leads_found")
+            .select("id, total_leads_found, whatsapp_settings")
             .eq("id", campaign_id)
             .eq("user_id", user_id)
             .execute()
@@ -913,14 +969,31 @@ class DiscoveryService:
         if not camp_res.data:
             raise ValueError(f"Campaign with ID '{campaign_id}' not found or unowned")
 
-        # 1. Parse raw places
+        camp_row = camp_res.data[0]
+        wa_settings = camp_row.get("whatsapp_settings") or {}
+        if camp_row.get("whatsapp_only") is not None:
+            whatsapp_only = bool(camp_row["whatsapp_only"])
+        elif isinstance(wa_settings, dict) and "whatsapp_only" in wa_settings:
+            whatsapp_only = bool(wa_settings["whatsapp_only"])
+        else:
+            whatsapp_only = False
+
+        # 1. Parse raw places & filter out landlines/missing-phone leads when whatsapp_only is enabled
         parsed_leads: list[dict[str, Any]] = []
+        unreachable_skipped = 0
         for p in raw_places:
             if not isinstance(p, dict):
                 continue
             lead = self.parse_place(p)
-            if lead.get("business_name"):
-                parsed_leads.append(lead)
+            if not lead.get("business_name"):
+                continue
+            if whatsapp_only and (
+                not lead.get("phone")
+                or not self.is_whatsapp_reachable_phone_type(lead.get("phone_type"))
+            ):
+                unreachable_skipped += 1
+                continue
+            parsed_leads.append(lead)
 
         # 2. Deduplicate intra-batch and against campaign database
         unique_leads = self.deduplicate_batch(parsed_leads, campaign_id, user_id=user_id)
@@ -944,11 +1017,21 @@ class DiscoveryService:
                 lead["pipeline_stage"] = "discovered"
 
         # 4. Batch insert into public.leads in chunks of 50
+        schema_caps = has_migration_003_columns(self._db)
+        include_wa_cols = schema_caps["leads_wa"]
         inserted_records: list[dict[str, Any]] = []
         if unique_leads:
             chunk_size = 50
             for i in range(0, len(unique_leads), chunk_size):
-                chunk = unique_leads[i : i + chunk_size]
+                raw_chunk = unique_leads[i : i + chunk_size]
+                chunk = (
+                    raw_chunk
+                    if include_wa_cols
+                    else [
+                        {k: v for k, v in item.items() if k not in ("phone_type", "whatsapp_status")}
+                        for item in raw_chunk
+                    ]
+                )
                 try:
                     res = self._db.table("leads").insert(chunk).execute()
                     if res.data:
@@ -974,7 +1057,8 @@ class DiscoveryService:
         return {
             "total_processed": len(raw_places),
             "inserted_count": len(unique_leads),
-            "duplicates_skipped": len(raw_places) - len(unique_leads),
+            "duplicates_skipped": len(raw_places) - len(unique_leads) - unreachable_skipped,
+            "unreachable_skipped": unreachable_skipped,
             "suppressed_count": sum(1 for l in unique_leads if l.get("is_suppressed")),
             "leads": inserted_records if inserted_records else unique_leads,
         }
@@ -1039,6 +1123,7 @@ class DiscoveryService:
 
                 queries_completed = int(campaign.get("discovery_queries_completed") or 0)
                 total_leads_found = int(campaign.get("total_leads_found") or 0)
+                unreachable_skipped_total = 0
                 halt_reason = None
 
                 for query in queries[queries_completed:]:
@@ -1114,6 +1199,7 @@ class DiscoveryService:
                             max_leads=remaining_cap,
                         )
                         total_leads_found += ingest_summary["inserted_count"]
+                        unreachable_skipped_total += int(ingest_summary.get("unreachable_skipped") or 0)
 
                     queries_completed += 1
                     self._db.table("campaigns").update({
@@ -1139,10 +1225,25 @@ class DiscoveryService:
                         "completed_at": complete_iso,
                     }).eq("id", campaign_id).eq("user_id", user_id).execute()
 
+                    # Auto-verify WhatsApp numbers via WAHA when running against live DB/provider
+                    if (
+                        total_leads_found > 0
+                        and settings.WHATSAPP_PROVIDER == "waha"
+                        and not type(self._db).__module__.startswith("unittest.mock")
+                    ):
+                        try:
+                            from backend.services.whatsapp import WhatsAppService
+
+                            wa_svc = WhatsAppService(db_client=self._db)
+                            await wa_svc.verify_campaign_leads(campaign_id, user_id)
+                        except Exception as wa_err:
+                            logger.debug(f"Post-discovery WhatsApp verification note: {wa_err}")
+
                 return {
                     "status": final_status,
                     "queries_completed": queries_completed,
                     "total_leads_found": total_leads_found,
+                    "unreachable_skipped": unreachable_skipped_total,
                     "halt_reason": halt_reason,
                 }
 

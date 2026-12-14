@@ -54,6 +54,7 @@ export interface WhatsAppSettings {
   auto_send_after_approval: boolean;
   followup_gap_days: number;
   max_followups: number;
+  whatsapp_only?: boolean;
   quiet_hours_start: string;
   quiet_hours_end: string;
 }
@@ -71,6 +72,7 @@ export interface Campaign {
   service_offered: string;
   signals: string[];
   whatsapp_settings: WhatsAppSettings;
+  whatsapp_only?: boolean;
   max_budget: number;
   spent_amount: number;
   status: CampaignStatus;
@@ -94,6 +96,7 @@ export interface CreateCampaignInput {
   service_offered: string;
   signals: string[];
   whatsapp_settings?: Partial<WhatsAppSettings>;
+  whatsapp_only?: boolean;
   max_budget?: number;
 }
 
@@ -108,6 +111,7 @@ export interface UpdateCampaignInput {
   service_offered?: string;
   signals?: string[];
   whatsapp_settings?: Partial<WhatsAppSettings>;
+  whatsapp_only?: boolean;
   max_budget?: number;
 }
 
@@ -125,6 +129,9 @@ export interface Lead {
   latitude?: number | null;
   longitude?: number | null;
   phone?: string | null;
+  phone_type?: "mobile" | "fixed_line" | "toll_free" | "unknown";
+  whatsapp_status?: "verified" | "not_registered" | "landline" | "unknown";
+  whatsapp_checked_at?: string | null;
   email?: string | null;
   website_url?: string | null;
   rating?: number | null;
@@ -153,6 +160,8 @@ export interface LeadQueryParams {
   stage?: PipelineStage;
   has_website?: boolean;
   has_phone?: boolean;
+  reachable_only?: boolean;
+  whatsapp_status?: string;
   is_suppressed?: boolean;
   search?: string;
   sort_by?: "fit_score" | "business_name" | "created_at" | "rating";

@@ -244,7 +244,7 @@ export function LeadTable({
   const [activeSearch, setActiveSearch] = useState<string>("");
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [websiteFilter, setWebsiteFilter] = useState<string>("all"); // all | has_website | no_website
-  const [phoneFilter, setPhoneFilter] = useState<string>("all"); // all | has_phone | no_phone
+  const [phoneFilter, setPhoneFilter] = useState<string>("reachable"); // reachable | verified | all | has_phone | no_phone
   const [scoreFilter, setScoreFilter] = useState<string>("all"); // all | qualified | under_60
 
   // Debounce search input changes (300ms)
@@ -281,7 +281,11 @@ export function LeadTable({
     } else if (websiteFilter === "no_website") {
       params.has_website = false;
     }
-    if (phoneFilter === "has_phone") {
+    if (phoneFilter === "reachable") {
+      params.reachable_only = true;
+    } else if (phoneFilter === "verified") {
+      params.whatsapp_status = "verified";
+    } else if (phoneFilter === "has_phone") {
       params.has_phone = true;
     } else if (phoneFilter === "no_phone") {
       params.has_phone = false;
@@ -356,7 +360,11 @@ export function LeadTable({
       } else if (websiteFilter === "no_website") {
         params.has_website = false;
       }
-      if (phoneFilter === "has_phone") {
+      if (phoneFilter === "reachable") {
+        params.reachable_only = true;
+      } else if (phoneFilter === "verified") {
+        params.whatsapp_status = "verified";
+      } else if (phoneFilter === "has_phone") {
         params.has_phone = true;
       } else if (phoneFilter === "no_phone") {
         params.has_phone = false;
@@ -431,7 +439,7 @@ export function LeadTable({
     Boolean(activeSearch) ||
     stageFilter !== "all" ||
     websiteFilter !== "all" ||
-    phoneFilter !== "all" ||
+    phoneFilter !== "reachable" ||
     scoreFilter !== "all";
 
   const handleResetFilters = () => {
@@ -439,7 +447,7 @@ export function LeadTable({
     setActiveSearch("");
     setStageFilter("all");
     setWebsiteFilter("all");
-    setPhoneFilter("all");
+    setPhoneFilter("reachable");
     setScoreFilter("all");
     setSortBy("fit_score");
     setSortOrder("desc");
@@ -520,18 +528,20 @@ export function LeadTable({
             <option value="no_website">No website</option>
           </select>
 
-          {/* Phone Filter */}
+          {/* Phone & Reachability Filter */}
           <select
             value={phoneFilter}
             onChange={(e) => {
               setPhoneFilter(e.target.value);
               setPage(1);
             }}
-            aria-label="Filter by phone status"
+            aria-label="Filter by phone and WhatsApp status"
             className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <option value="all">Phone: All</option>
-            <option value="has_phone">Has phone</option>
+            <option value="reachable">WhatsApp reachable only</option>
+            <option value="verified">WhatsApp verified only</option>
+            <option value="all">All (incl. landlines & no-phone)</option>
+            <option value="has_phone">Has any phone</option>
             <option value="no_phone">No phone</option>
           </select>
 
@@ -700,13 +710,30 @@ export function LeadTable({
                     <p className="text-xs font-medium text-foreground">
                       {hasActiveFilters
                         ? "No leads match the selected filters."
+                        : (totalLeadsCount || 0) > 0 && phoneFilter === "reachable"
+                        ? "No WhatsApp-reachable mobile leads found."
                         : "No leads discovered yet."}
                     </p>
                     <p className="text-[11px] text-muted-foreground">
                       {hasActiveFilters
                         ? "Try clearing or loosening your search query and filters."
+                        : (totalLeadsCount || 0) > 0 && phoneFilter === "reachable"
+                        ? `${totalLeadsCount} discovered lead(s) only have landline or missing phone numbers and are hidden by default.`
                         : "Start discovery above to find prospective businesses."}
                     </p>
+                    {(totalLeadsCount || 0) > 0 && phoneFilter === "reachable" && !hasActiveFilters && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setPhoneFilter("all");
+                          setPage(1);
+                        }}
+                        className="mt-2 h-7 text-xs"
+                      >
+                        Show all leads (incl. landlines)
+                      </Button>
+                    )}
                     {hasActiveFilters && (
                       <Button
                         variant="outline"
@@ -783,6 +810,33 @@ export function LeadTable({
                           >
                             <Phone className="h-3 w-3 text-muted-foreground shrink-0" />
                             <span className="truncate max-w-[105px]">{lead.phone}</span>
+                            {lead.whatsapp_status === "verified" && (
+                              <span
+                                className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] font-medium bg-good-soft text-good border border-good/30"
+                                title="Verified on WhatsApp"
+                              >
+                                <Check className="h-2.5 w-2.5" />
+                                WA
+                              </span>
+                            )}
+                            {lead.whatsapp_status === "not_registered" && (
+                              <span
+                                className="inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium bg-problem-soft text-problem border border-problem/30"
+                                title="Not registered on WhatsApp"
+                              >
+                                No WA
+                              </span>
+                            )}
+                            {(lead.phone_type === "fixed_line" ||
+                              lead.phone_type === "toll_free" ||
+                              lead.whatsapp_status === "landline") && (
+                              <span
+                                className="inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium bg-muted text-muted-foreground border border-border"
+                                title="Landline or toll-free: cannot message on WhatsApp"
+                              >
+                                Landline
+                              </span>
+                            )}
                           </span>
                         ) : (
                           <span

@@ -4,6 +4,7 @@ import re
 WORKSPACE_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MIGRATION_001 = os.path.join(WORKSPACE_ROOT, "supabase", "migrations", "001_initial_schema.sql")
 MIGRATION_002 = os.path.join(WORKSPACE_ROOT, "supabase", "migrations", "002_decisions.sql")
+MIGRATION_003 = os.path.join(WORKSPACE_ROOT, "supabase", "migrations", "003_usability_upgrades.sql")
 GITIGNORE_FILE = os.path.join(WORKSPACE_ROOT, ".gitignore")
 BACKEND_ENV_EX = os.path.join(WORKSPACE_ROOT, "backend", ".env.example")
 FRONTEND_ENV_EX = os.path.join(WORKSPACE_ROOT, "frontend", ".env.example")
@@ -163,3 +164,19 @@ def test_env_examples_contain_no_secrets():
     assert not re.search(r"^\s*SUPABASE_SERVICE_KEY\s*=", f_env, re.MULTILINE), (
         "SUPABASE_SERVICE_KEY must NEVER be defined in frontend .env"
     )
+
+
+def test_usability_upgrades_in_migration_003():
+    """Verify migration 003 defines phone_type, whatsapp_status, service_category, and outreach_tone."""
+    content = read_file(MIGRATION_003)
+    for token in (
+        "phone_type",
+        "whatsapp_status",
+        "whatsapp_checked_at",
+        "service_category",
+        "custom_pitch_goal",
+        "outreach_tone",
+        "whatsapp_only",
+        "has_meta_pixel",
+    ):
+        assert token in content, f"Missing '{token}' in 003_usability_upgrades.sql"

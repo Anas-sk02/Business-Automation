@@ -305,3 +305,29 @@ class TestLocationAndIndustryScoring:
         campaign = {"industry": "real_estate", "keywords": ["flats", "apartments"]}
         result = ScoringService.calculate_score(lead=lead, campaign=campaign)
         assert result.breakdown.industry == 0
+
+    def test_landline_and_unregistered_whatsapp_cannot_qualify(self):
+        campaign = {"industry": "clinics", "location": "Nagpur", "keywords": ["clinic"]}
+        landline_lead = {
+            "category": "Medical Clinic",
+            "address": "Dhantoli, Nagpur",
+            "phone": "+917122550011",
+            "email": "info@clinic.in",
+            "rating": 4.6,
+        }
+        res_landline = ScoringService.calculate_score(lead=landline_lead, campaign=campaign)
+        assert res_landline.breakdown.phone == 0
+        assert res_landline.has_valid_phone is False
+        assert res_landline.qualifies is False
+        assert res_landline.contactable_via_whatsapp is False
+
+        unreg_lead = {
+            **landline_lead,
+            "phone": "+919960264949",
+            "phone_type": "mobile",
+            "whatsapp_status": "not_registered",
+        }
+        res_unreg = ScoringService.calculate_score(lead=unreg_lead, campaign=campaign)
+        assert res_unreg.breakdown.phone == 0
+        assert res_unreg.qualifies is False
+        assert res_unreg.contactable_via_whatsapp is False

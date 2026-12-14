@@ -40,6 +40,9 @@ class LeadResponse(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     phone: Optional[str] = None
+    phone_type: str = "unknown"
+    whatsapp_status: str = "unknown"
+    whatsapp_checked_at: Optional[str] = None
     email: Optional[str] = None
     website_url: Optional[str] = None
     rating: Optional[float] = None

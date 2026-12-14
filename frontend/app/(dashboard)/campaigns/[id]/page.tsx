@@ -253,6 +253,25 @@ function CampaignDetailContent({
     }
   };
 
+  const handleVerifyWhatsApp = async () => {
+    if (!campaign) return;
+    setActionLoading(true);
+    setActionError(null);
+    setBatchActionMessage(null);
+    try {
+      const res = await api.post<ResponseEnvelope<{ checked: number; verified: number; not_registered: number; landlines_flagged: number }>>(
+        `/api/campaigns/${campaign.id}/verify-whatsapp`
+      );
+      setBatchActionMessage(res?.message || "WhatsApp verification finished.");
+      setTableRefreshKey((k) => k + 1);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to verify WhatsApp numbers.";
+      setActionError(msg);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!campaign) return;
     setIsDeleting(true);
@@ -499,6 +518,22 @@ function CampaignDetailContent({
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                 ) : null}
                 Batch analyze
+              </Button>
+            )}
+
+            {/* Verify WhatsApp Numbers action */}
+            {campaign.total_leads_found > 0 && campaign.status !== "discovering" && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={actionLoading}
+                onClick={handleVerifyWhatsApp}
+                className="h-8 text-xs border-border hover:bg-muted active:scale-[0.98] transition-all"
+              >
+                {actionLoading ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : null}
+                Verify WhatsApp
               </Button>
             )}
 

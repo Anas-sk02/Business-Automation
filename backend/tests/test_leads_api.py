@@ -400,3 +400,33 @@ def test_get_lead_detail_without_audit_or_analysis():
         assert data["analysis"] is None
         assert data["evidence"] == []
 
+
+def test_list_campaign_leads_reachable_only_excludes_landlines_and_missing_phone():
+    """Verify reachable_only=true excludes landlines, toll-free, no-phone, and non-WhatsApp leads."""
+    app.dependency_overrides[get_current_user] = lambda: MOCK_USER_1
+    app.dependency_overrides[get_owned_campaign] = lambda: SAMPLE_CAMPAIGN_ROW
+
+    mobile_lead = dict(SAMPLE_LEAD_ROW, id="lead-mob", business_name="Mobile Biz", phone="+919960264949")
+    landline_lead = dict(SAMPLE_LEAD_ROW, id="lead-land", business_name="Landline Biz", phone="+917122550011")
+    unreg_lead = dict(SAMPLE_LEAD_ROW, id="lead-unreg", business_name="No WA Biz", phone="+919822011111", whatsapp_status="not_registered")
+    no_phone_lead = dict(SAMPLE_LEAD_ROW, id="lead-noph", business_name="No Phone Biz", phone=None)
+
+    with patch("backend.routers.leads.supabase") as mock_sb:
+        query_chain = MagicMock()
+        query_chain.select.return_value = query_chain
+        query_chain.eq.return_value = query_chain
+        query_chain.order.return_value = query_chain
+        query_chain.limit.return_value = query_chain
+        query_chain.execute.return_value = MagicMock(
+            data=[mobile_lead, landline_lead, unreg_lead, no_phone_lead]
+        )
+        mock_sb.table.return_value = query_chain
+
+        resp = client.get(f"/api/campaigns/{SAMPLE_CAMPAIGN_ID}/leads?reachable_only=true")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["total"] == 1
+        assert len(body["data"]) == 1
+        assert body["data"][0]["business_name"] == "Mobile Biz"
+        assert body["data"][0]["phone_type"] == "mobile"
+

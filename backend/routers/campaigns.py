@@ -3,7 +3,7 @@ import logging
 from typing import Dict, Any, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, BackgroundTasks, status
 
-from backend.database import supabase
+from backend.database import supabase, has_migration_003_columns
 from backend.dependencies import get_current_user, get_owned_campaign
 from backend.models.campaign import (
     CreateCampaignRequest,
@@ -20,6 +20,7 @@ from backend.models.common import ResponseEnvelope, PaginatedEnvelope
 from backend.services.discovery import DiscoveryService, get_user_semaphore
 from backend.services.audit import AuditService
 from backend.services.ai_analysis import AIAnalysisService
+from backend.services.whatsapp import WhatsAppService
 
 logger = logging.getLogger("signalforge.campaigns")
 router = APIRouter()
@@ -34,7 +35,11 @@ async def create_campaign(
     payload = request.model_dump()
     payload["user_id"] = user["id"]
     payload["status"] = "draft"
-    payload["whatsapp_settings"] = request.whatsapp_settings.model_dump()
+    wa_settings = request.whatsapp_settings.model_dump()
+    wa_settings["whatsapp_only"] = bool(request.whatsapp_only)
+    payload["whatsapp_settings"] = wa_settings
+    if not has_migration_003_columns(supabase)["campaigns_ext"]:
+        payload.pop("whatsapp_only", None)
 
     try:
         response = supabase.table("campaigns").insert(payload).execute()
@@ -567,6 +572,36 @@ async def start_batch_campaign_analysis(
         raise HTTPException(
             status_code=500,
             detail="Failed to initiate batch AI analysis for campaign",
+        ) from exc
+
+
+@router.post(
+    "/{id}/verify-whatsapp",
+    response_model=ResponseEnvelope[Dict[str, Any]],
+    status_code=status.HTTP_200_OK,
+)
+async def verify_campaign_whatsapp_numbers(
+    campaign: Dict[str, Any] = Depends(get_owned_campaign),
+    user: Dict[str, Any] = Depends(get_current_user),
+) -> ResponseEnvelope[Dict[str, Any]]:
+    """Classify line types and verify WhatsApp registration via WAHA for campaign leads."""
+    try:
+        wa_service = WhatsAppService(db_client=supabase)
+        stats = await wa_service.verify_campaign_leads(campaign["id"], user["id"])
+        return ResponseEnvelope(
+            data=stats,
+            message=(
+                f"Verified {stats['verified']} WhatsApp numbers "
+                f"({stats['not_registered']} not on WhatsApp, {stats['landlines_flagged']} landlines)"
+                if stats.get("connected")
+                else f"Checked {stats['checked']} numbers ({stats['landlines_flagged']} landlines flagged; connect WhatsApp for live registration check)"
+            ),
+        )
+    except Exception as exc:
+        logger.error(f"Error verifying WhatsApp numbers for campaign {campaign['id']}: {exc}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to verify campaign WhatsApp numbers",
         ) from exc
 
 

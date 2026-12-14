@@ -1,6 +1,6 @@
 from enum import Enum
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class CampaignStatus(str, Enum):
@@ -19,6 +19,7 @@ class WhatsAppSettings(BaseModel):
     auto_send_after_approval: bool = False
     followup_gap_days: int = Field(default=3, ge=1, le=30)
     max_followups: int = Field(default=3, ge=0, le=5)
+    whatsapp_only: bool = True
     quiet_hours_start: str = Field(
         default="21:00",
         pattern=r"^([01]\d|2[0-3]):[0-5]\d$",
@@ -43,6 +44,7 @@ class CreateCampaignRequest(BaseModel):
     service_offered: str = Field(min_length=1, max_length=200, description="Service offered by user")
     signals: List[str] = Field(default_factory=list, description="Opportunity signals to investigate")
     whatsapp_settings: WhatsAppSettings = Field(default_factory=WhatsAppSettings)
+    whatsapp_only: bool = True
     max_budget: float = Field(default=0.0, ge=0.0, description="Max budget in USD (0 = unlimited per decisions.md)")
 
 
@@ -58,6 +60,7 @@ class UpdateCampaignRequest(BaseModel):
     service_offered: Optional[str] = Field(default=None, min_length=1, max_length=200)
     signals: Optional[List[str]] = None
     whatsapp_settings: Optional[WhatsAppSettings] = None
+    whatsapp_only: Optional[bool] = None
     max_budget: Optional[float] = Field(default=None, ge=0.0)
 
 
@@ -75,6 +78,7 @@ class CampaignResponse(BaseModel):
     service_offered: str
     signals: List[str] = Field(default_factory=list)
     whatsapp_settings: Dict[str, Any] = Field(default_factory=dict)
+    whatsapp_only: bool = True
     max_budget: float = 0.0
     spent_amount: float = 0.0
     status: str = "draft"
@@ -85,3 +89,12 @@ class CampaignResponse(BaseModel):
     updated_at: Optional[str] = None
     started_at: Optional[str] = None
     completed_at: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _derive_whatsapp_only(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("whatsapp_only") is None:
+            wa_settings = data.get("whatsapp_settings") or {}
+            if isinstance(wa_settings, dict) and "whatsapp_only" in wa_settings:
+                data = {**data, "whatsapp_only": bool(wa_settings["whatsapp_only"])}
+        return data

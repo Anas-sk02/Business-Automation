@@ -278,11 +278,15 @@ test.describe("Phase 2B: Authenticated Dashboard Flows, Error States, Devanagari
       await page.click("button:has-text('Business')");
       await page.waitForTimeout(600);
 
-      // Open first real visible lead row if any exist (skip empty state row)
-      const hasEmptyMsg = await leadsSection.locator("text=No leads discovered yet.").isVisible().catch(() => false);
-      const visibleLeadRows = leadsSection.locator("table tbody tr:visible");
+      // Open first real visible lead row if any exist (if default WhatsApp filter hid all legacy leads, reveal all to test lead detail)
+      const showAllBtn = leadsSection.getByRole("button", { name: "Show all leads (incl. landlines)" });
+      if (await showAllBtn.isVisible().catch(() => false)) {
+        await showAllBtn.click();
+        await page.waitForTimeout(500);
+      }
+      const visibleLeadRows = leadsSection.locator('table tbody tr[tabindex="0"]:visible');
       const leadRows = await visibleLeadRows.count();
-      if (leadRows > 0 && !hasEmptyMsg) {
+      if (leadRows > 0) {
         await visibleLeadRows.first().locator("td").first().click();
         await page.waitForURL(/\/leads\/[^/]+$/, { timeout: 15_000 });
         await page.waitForLoadState("networkidle");

@@ -499,4 +499,26 @@ test.describe("Phase 7 Regression Suite", () => {
     await page.goto("/settings?tab=whatsapp", { waitUntil: "networkidle" });
     await expect(page.getByTestId("header-whatsapp-status")).toContainText("WhatsApp Active");
   });
+
+  test("[P1-REACH] Campaign LeadTable hides landline/no-phone leads by default and supports Verify WhatsApp", async ({ page }) => {
+    await signInAsTestUser(page);
+    await page.goto("/campaigns/ef57849d-89af-4cd5-be12-dc0935f42652", { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"]').length === 0, { timeout: 12_000 }).catch(() => {});
+
+    // Default filter is 'WhatsApp reachable only', so Nagpur landline (+91712...) is hidden and mobile (+919960264949) shows
+    const leadsSection = page.locator("section", { hasText: "Leads in this campaign" });
+    await expect(leadsSection).toContainText("WE PLUS OPTICALS");
+    await expect(leadsSection).not.toContainText("Apex Medical Clinic");
+
+    // Switching filter to 'All (incl. landlines & no-phone)' reveals Landline badge
+    await page.locator('select[aria-label="Filter by phone and WhatsApp status"]').selectOption("all");
+    await expect(leadsSection).toContainText("Landline");
+
+    // Switching back hides landlines again
+    await page.locator('select[aria-label="Filter by phone and WhatsApp status"]').selectOption("reachable");
+    await expect(leadsSection).not.toContainText("Landline");
+
+    // Verify WhatsApp button exists in campaign actions
+    await expect(page.locator('button:has-text("Verify WhatsApp")')).toBeVisible();
+  });
 });

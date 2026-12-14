@@ -415,3 +415,51 @@ def test_ingest_leads_database_insert_error():
     with pytest.raises(RuntimeError, match="Database connection lost"):
         service.ingest_leads("camp-1", "user-1", raw_places)
 
+
+def test_classify_phone_distinguishes_indian_mobile_and_landline():
+    """Verify classify_phone separates Indian mobiles, landlines, and toll-free lines."""
+    assert DiscoveryService.classify_phone("+91 99602 64949") == ("+919960264949", "mobile")
+    assert DiscoveryService.classify_phone("8087215103") == ("+918087215103", "mobile")
+    assert DiscoveryService.classify_phone("0712 2541234") == ("+917122541234", "fixed_line")
+    assert DiscoveryService.classify_phone("+918026600648") == ("+918026600648", "fixed_line")
+    assert DiscoveryService.classify_phone("+911800123456") == ("+911800123456", "toll_free")
+
+
+def test_ingest_leads_filters_landlines_and_missing_phones_when_whatsapp_only():
+    """Verify whatsapp_only campaigns skip landlines, toll-free, and missing-phone businesses."""
+    mock_db = MagicMock()
+    mock_campaigns = MagicMock()
+    mock_leads = MagicMock()
+
+    def router(table_name):
+        if table_name == "campaigns":
+            return mock_campaigns
+        if table_name == "leads":
+            return mock_leads
+        return MagicMock()
+
+    mock_db.table.side_effect = router
+    mock_campaigns.select.return_value.eq.return_value.eq.return_value.execute.return_value = MagicMock(
+        data=[{"id": "camp-wa-only", "total_leads_found": 0, "whatsapp_settings": {"whatsapp_only": True}}]
+    )
+    mock_leads.select.return_value.eq.return_value.execute.return_value = MagicMock(data=[])
+    mock_campaigns.select.return_value.eq.return_value.execute.return_value = MagicMock(data=[{"id": "camp-wa-only"}])
+    mock_leads.insert.return_value.execute.return_value = MagicMock(
+        data=[{"id": "lead-mob", "business_name": "Mobile Clinic", "phone": "+919822011111"}]
+    )
+    mock_campaigns.update.return_value.eq.return_value.eq.return_value.execute.return_value = MagicMock()
+
+    service = DiscoveryService(db_client=mock_db)
+    raw_places = [
+        {"id": "p-mob", "displayName": {"text": "Mobile Clinic"}, "internationalPhoneNumber": "+91 98220 11111"},
+        {"id": "p-land", "displayName": {"text": "Landline Clinic"}, "internationalPhoneNumber": "+91 712 2550011"},
+        {"id": "p-toll", "displayName": {"text": "Toll Free Clinic"}, "internationalPhoneNumber": "+91 1800 123456"},
+        {"id": "p-none", "displayName": {"text": "No Phone Clinic"}},
+    ]
+
+    result = service.ingest_leads("camp-wa-only", "user-1", raw_places)
+    assert result["inserted_count"] == 1
+    assert result["unreachable_skipped"] == 3
+    inserted_rows = mock_leads.insert.call_args[0][0]
+    assert [r["business_name"] for r in inserted_rows] == ["Mobile Clinic"]
+

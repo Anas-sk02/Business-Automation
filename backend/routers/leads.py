@@ -18,9 +18,37 @@ from backend.models.audit import (
 from backend.models.analysis import AIAnalysisResponse, StartAnalysisResponse
 from backend.services.audit import AuditService
 from backend.services.ai_analysis import AIAnalysisService
+from backend.services.discovery import DiscoveryService
+from backend.services.whatsapp import WhatsAppService
 
 logger = logging.getLogger("signalforge.leads")
 router = APIRouter()
+
+
+def _enrich_lead_phone_metadata(row: Dict[str, Any]) -> Dict[str, Any]:
+    """Ensure phone_type and whatsapp_status are always populated even before DB migration 003."""
+    enriched = dict(row)
+    phone = enriched.get("phone")
+    db_phone_type = enriched.get("phone_type")
+    db_wa_status = enriched.get("whatsapp_status")
+
+    if db_phone_type and db_phone_type != "unknown":
+        phone_type = db_phone_type
+    elif phone:
+        _, phone_type = DiscoveryService.classify_phone(str(phone))
+    else:
+        phone_type = "unknown"
+
+    if db_wa_status and db_wa_status != "unknown":
+        wa_status = db_wa_status
+    elif phone_type in ("fixed_line", "toll_free"):
+        wa_status = "landline"
+    else:
+        wa_status = "unknown"
+
+    enriched["phone_type"] = phone_type
+    enriched["whatsapp_status"] = wa_status
+    return enriched
 
 
 @router.get("/campaigns/{id}/leads", response_model=PaginatedEnvelope[LeadResponse])
@@ -34,6 +62,8 @@ async def list_campaign_leads(
     stage: Optional[PipelineStage] = Query(default=None, description="Pipeline stage filter"),
     has_website: Optional[bool] = Query(default=None, description="Filter leads with/without website"),
     has_phone: Optional[bool] = Query(default=None, description="Filter leads with/without phone"),
+    reachable_only: bool = Query(default=False, description="Hide landlines, toll-free, non-WhatsApp, and no-phone leads"),
+    whatsapp_status: Optional[str] = Query(default=None, description="Filter by WhatsApp verification status"),
     is_suppressed: Optional[bool] = Query(default=None, description="Filter suppressed / active leads"),
     search: Optional[str] = Query(default=None, max_length=100, description="Search by business name"),
     sort_by: str = Query(
@@ -89,11 +119,30 @@ async def list_campaign_leads(
         start = (page - 1) * page_size
         end = start + page_size - 1
 
-        query = query.order(sort_by, desc=descending).range(start, end)
-        response = query.execute()
-
-        total_count = response.count if response.count is not None else len(response.data or [])
-        items = [LeadResponse(**row) for row in (response.data or [])]
+        if reachable_only or whatsapp_status:
+            # Filter accurately across phone classification & WhatsApp registration status
+            all_rows_res = query.order(sort_by, desc=descending).limit(500).execute()
+            enriched_rows = [_enrich_lead_phone_metadata(r) for r in (all_rows_res.data or [])]
+            if reachable_only:
+                enriched_rows = [
+                    r
+                    for r in enriched_rows
+                    if r.get("phone")
+                    and DiscoveryService.is_whatsapp_reachable_phone_type(r.get("phone_type"))
+                    and r.get("whatsapp_status") not in ("not_registered", "landline")
+                ]
+            if whatsapp_status:
+                enriched_rows = [
+                    r for r in enriched_rows if r.get("whatsapp_status") == whatsapp_status
+                ]
+            total_count = len(enriched_rows)
+            page_rows = enriched_rows[start : end + 1]
+            items = [LeadResponse(**row) for row in page_rows]
+        else:
+            query = query.order(sort_by, desc=descending).range(start, end)
+            response = query.execute()
+            total_count = response.count if response.count is not None else len(response.data or [])
+            items = [LeadResponse(**_enrich_lead_phone_metadata(row)) for row in (response.data or [])]
 
         return PaginatedEnvelope(
             data=items,
@@ -156,7 +205,7 @@ async def get_lead_detail(
         evidence_data = evidence_res.data or []
 
         # Strip internal joined columns (e.g. 'campaigns' from get_owned_lead inner join)
-        lead_dict = {k: v for k, v in lead.items() if k != "campaigns"}
+        lead_dict = _enrich_lead_phone_metadata({k: v for k, v in lead.items() if k != "campaigns"})
 
         return ResponseEnvelope(
             data=LeadDetailResponse(
@@ -404,6 +453,31 @@ async def get_lead_analysis(
         raise HTTPException(
             status_code=500,
             detail="Failed to retrieve AI analysis",
+        ) from exc
+
+
+@router.post(
+    "/leads/{id}/verify-whatsapp",
+    response_model=ResponseEnvelope[Dict[str, Any]],
+    status_code=status.HTTP_200_OK,
+)
+async def verify_single_lead_whatsapp(
+    lead: Dict[str, Any] = Depends(get_owned_lead),
+    user: Dict[str, Any] = Depends(get_current_user),
+) -> ResponseEnvelope[Dict[str, Any]]:
+    """Verify whether a single lead's phone is a mobile number registered on WhatsApp."""
+    try:
+        wa_service = WhatsAppService(db_client=supabase)
+        res = await wa_service.verify_single_lead(lead["id"], user["id"])
+        return ResponseEnvelope(
+            data=res,
+            message=f"WhatsApp check status: {res['whatsapp_status']}",
+        )
+    except Exception as exc:
+        logger.error(f"Error verifying WhatsApp for lead {lead['id']}: {exc}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to verify lead WhatsApp status",
         ) from exc
 
 
