@@ -28,12 +28,19 @@ export function WhatsAppConnection() {
 
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  const applySessionUpdate = useCallback((data: WhatsAppSessionStatus) => {
+    setSession(data);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent<WhatsAppSessionStatus>("whatsapp:status-updated", { detail: data }));
+    }
+  }, []);
+
   const loadStatus = useCallback(async () => {
     try {
       const res = await api.get<ResponseEnvelope<WhatsAppSessionStatus>>("/api/whatsapp/session/status");
       const data = res?.data || (res as unknown as WhatsAppSessionStatus);
       if (data) {
-        setSession(data);
+        applySessionUpdate(data);
         if (data.connected) {
           setQrCode(null);
         }
@@ -44,7 +51,7 @@ export function WhatsAppConnection() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [applySessionUpdate]);
 
   const loadQR = useCallback(async () => {
     try {
@@ -66,7 +73,7 @@ export function WhatsAppConnection() {
       const res = await api.post<ResponseEnvelope<WhatsAppSessionStatus>>("/api/whatsapp/session/start");
       const data = res?.data || (res as unknown as WhatsAppSessionStatus);
       if (data) {
-        setSession(data);
+        applySessionUpdate(data);
       }
       // Wait a moment for WAHA to spin up QR, then fetch
       setTimeout(() => {
@@ -112,7 +119,7 @@ export function WhatsAppConnection() {
         if (ignore) return;
         const data = res?.data || (res as unknown as WhatsAppSessionStatus);
         if (data) {
-          setSession(data);
+          applySessionUpdate(data);
           if (data.connected) {
             setQrCode(null);
           }
@@ -129,7 +136,7 @@ export function WhatsAppConnection() {
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [applySessionUpdate]);
 
   // Polling when scanning QR code or starting
   useEffect(() => {
@@ -143,7 +150,7 @@ export function WhatsAppConnection() {
           const res = await api.get<ResponseEnvelope<WhatsAppSessionStatus>>("/api/whatsapp/session/status");
           const data = res?.data || (res as unknown as WhatsAppSessionStatus);
           if (data) {
-            setSession(data);
+            applySessionUpdate(data);
             if (data.connected) {
               setQrCode(null);
               if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
@@ -167,7 +174,7 @@ export function WhatsAppConnection() {
         clearInterval(pollIntervalRef.current);
       }
     };
-  }, [session, qrCode, isStarting, loadQR]);
+  }, [session, qrCode, isStarting, loadQR, applySessionUpdate]);
 
   if (isLoading) {
     return (

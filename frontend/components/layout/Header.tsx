@@ -173,7 +173,18 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
       }
     };
 
+    const handleWhatsAppStatusUpdate = (event: Event) => {
+      const customEvent = event as CustomEvent<WhatsAppSessionStatus>;
+      if (customEvent?.detail) {
+        setWhatsappStatus((prev) => ({
+          ...prev,
+          ...customEvent.detail,
+        }));
+      }
+    };
+
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("whatsapp:status-updated", handleWhatsAppStatusUpdate);
 
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
@@ -184,6 +195,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
     return () => {
       ignore = true;
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("whatsapp:status-updated", handleWhatsAppStatusUpdate);
       clearInterval(interval);
     };
   }, [applyHeaderResults, loadHeaderData]);
@@ -262,6 +274,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
         {(() => {
           const isConnected = Boolean(whatsappStatus?.connected);
           const isOffline = whatsappStatus?.status === "SERVICE_UNAVAILABLE";
+          const isAuthError = whatsappStatus?.status === "AUTH_ERROR";
           const isChecking = whatsappStatus === null;
           const label = isChecking
             ? "Checking WhatsApp..."
@@ -269,19 +282,21 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
             ? "WhatsApp Active"
             : isOffline
             ? "WhatsApp Offline"
+            : isAuthError
+            ? "WhatsApp Auth Error"
             : "WhatsApp Unlinked";
           const pillStyle = isChecking
             ? "text-muted-foreground border-border bg-surface"
             : isConnected
             ? "text-good dark:text-emerald-400 border-border bg-surface"
-            : isOffline
+            : isOffline || isAuthError
             ? "text-problem dark:text-rose-400 border-problem/30 bg-problem/5"
             : "text-caution dark:text-amber-300 border-caution/30 bg-caution/5";
           const dotStyle = isChecking
             ? "bg-muted-foreground"
             : isConnected
             ? "bg-good animate-pulse"
-            : isOffline
+            : isOffline || isAuthError
             ? "bg-problem"
             : "bg-caution";
 

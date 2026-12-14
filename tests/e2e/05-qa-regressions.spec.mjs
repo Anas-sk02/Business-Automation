@@ -468,4 +468,35 @@ test.describe("Phase 7 Regression Suite", () => {
     await expect(page.locator("main").getByText("Waiting for approval")).toHaveCount(0);
     await expect(page.locator("main").getByText(/25 Oct 2026|2 Nov 2026/)).toHaveCount(0);
   });
+
+  test("[UX-03] Header status pill updates immediately to WhatsApp Active when Settings connects", async ({ page }) => {
+    await signInAsTestUser(page);
+
+    let callCount = 0;
+    await page.route("**/api/whatsapp/session/status", async (route) => {
+      callCount += 1;
+      const connected = callCount >= 2;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            session_name: "user_test",
+            status: connected ? "WORKING" : "SERVICE_UNAVAILABLE",
+            connected,
+            phone_number: connected ? "919999999999" : null,
+            push_name: connected ? "Anas" : null,
+            single_session_mode: false,
+            daily_sent_count: 0,
+            daily_send_limit: 50,
+            provider: "waha",
+          },
+          message: "ok",
+        }),
+      });
+    });
+
+    await page.goto("/settings?tab=whatsapp", { waitUntil: "networkidle" });
+    await expect(page.getByTestId("header-whatsapp-status")).toContainText("WhatsApp Active");
+  });
 });

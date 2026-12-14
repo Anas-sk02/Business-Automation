@@ -234,7 +234,7 @@ class WhatsAppService:
                 resp = await client.get(
                     f"{base_url}/api/sessions/{session_name}",
                     headers=headers,
-                    timeout=httpx.Timeout(3.0, connect=0.4),
+                    timeout=httpx.Timeout(6.0, connect=1.0),
                 )
                 if resp.status_code == 200:
                     data = resp.json()
