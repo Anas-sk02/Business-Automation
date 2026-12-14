@@ -147,8 +147,8 @@ export function WhatsAppConnection() {
             if (data.connected) {
               setQrCode(null);
               if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-            } else if (data.status === "SCAN_QR_CODE" && !qrCode) {
-              // Automatically fetch the QR code image as soon as status is SCAN_QR_CODE
+            } else if ((data.status === "SCAN_QR_CODE" || data.status === "STARTING") && !qrCode) {
+              // Fetch the QR code image as soon as WAHA begins generating it
               loadQR();
             }
           }
@@ -186,6 +186,7 @@ export function WhatsAppConnection() {
 
   const isConnected = session?.connected === true;
   const isOffline = session?.status === "SERVICE_UNAVAILABLE";
+  const isAuthError = session?.status === "AUTH_ERROR";
 
   return (
     <div className="space-y-6">
@@ -210,6 +211,10 @@ export function WhatsAppConnection() {
             ) : isOffline ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                 Bridge Offline
+              </span>
+            ) : isAuthError ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-destructive/10 text-destructive border border-destructive/20">
+                Auth Mismatch
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-muted text-muted-foreground border border-border">
@@ -284,7 +289,7 @@ export function WhatsAppConnection() {
           )}
 
           {/* QR Pairing State */}
-          {!isConnected && !isOffline && (
+          {!isConnected && !isOffline && !isAuthError && (
             <div className="space-y-6">
               {qrCode ? (
                 <div className="flex flex-col sm:flex-row items-center gap-6 p-6 rounded-lg border border-border bg-muted/20">
@@ -381,6 +386,28 @@ export function WhatsAppConnection() {
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Bridge Auth Mismatch State */}
+          {isAuthError && (
+            <div className="p-4 rounded-lg border border-destructive/20 bg-destructive/5 text-xs text-muted-foreground space-y-2">
+              <p className="font-medium text-foreground flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
+                WAHA API Key Mismatch (HTTP 401)
+              </p>
+              <p className="leading-relaxed">
+                WAHA is running, but rejected requests from the backend. Ensure the WAHA container&apos;s <code className="bg-muted px-1.5 py-0.5 rounded">WAHA_API_KEY</code> matches <code className="bg-muted px-1.5 py-0.5 rounded">backend/.env</code> and retry.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={loadStatus}
+                className="mt-2 text-xs"
+              >
+                <RefreshCw className="h-3 w-3 mr-1.5" />
+                Retry Connection Check
+              </Button>
             </div>
           )}
 

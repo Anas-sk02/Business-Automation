@@ -372,6 +372,11 @@ async def start_whatsapp_session(
             "data": WhatsAppSessionStatus(**res),
             "message": "WhatsApp session started",
         }
+    except WhatsAppDeliveryError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
     except Exception as exc:
         logger.error(f"Error starting WhatsApp session for user {user_id}: {exc}", exc_info=True)
         raise HTTPException(

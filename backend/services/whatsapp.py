@@ -259,6 +259,20 @@ class WhatsAppService:
                         "push_name": None,
                         "single_session_mode": single_session_mode,
                     }
+                elif resp.status_code in (401, 403):
+                    logger.warning(
+                        "WAHA authentication failed (HTTP %s) probing session %s; check WAHA_API_KEY.",
+                        resp.status_code,
+                        session_name,
+                    )
+                    return {
+                        "session_name": session_name,
+                        "status": "AUTH_ERROR",
+                        "connected": False,
+                        "phone_number": None,
+                        "push_name": None,
+                        "single_session_mode": single_session_mode,
+                    }
                 else:
                     return {
                         "session_name": session_name,
@@ -299,6 +313,8 @@ class WhatsAppService:
                 headers=headers,
                 timeout=5.0,
             )
+            if check_resp.status_code in (401, 403):
+                return check_resp
             if check_resp.status_code == 200:
                 curr_data = check_resp.json()
                 if curr_data.get("status") == "WORKING":
@@ -319,6 +335,10 @@ class WhatsAppService:
             active_session = session_name
             try:
                 resp = await _ensure_session(client, session_name)
+                if resp is not None and resp.status_code in (401, 403):
+                    raise WhatsAppDeliveryError(
+                        f"WAHA authentication failed (HTTP {resp.status_code}): check WAHA_API_KEY matches the WAHA container."
+                    )
                 if (
                     resp is not None
                     and session_name != "default"
@@ -332,6 +352,8 @@ class WhatsAppService:
                         )
                         active_session = "default"
                         await _ensure_session(client, "default")
+            except WhatsAppDeliveryError:
+                raise
             except Exception as exc:
                 logger.warning(f"Error starting WAHA session {active_session}: {exc}")
 
@@ -364,6 +386,9 @@ class WhatsAppService:
             for url in urls:
                 try:
                     resp = await client.get(url, headers=headers, timeout=10.0)
+                    if resp.status_code in (401, 403):
+                        logger.warning("WAHA rejected QR request with HTTP %s; check WAHA_API_KEY.", resp.status_code)
+                        return None
                     if resp.status_code == 200 and resp.content:
                         ct = resp.headers.get("content-type", "image/png")
                         if "image" in ct:

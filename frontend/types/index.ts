@@ -722,6 +722,7 @@ export type WhatsAppSessionState =
   | "STOPPED"
   | "FAILED"
   | "NOT_CONNECTED"
+  | "AUTH_ERROR"
   | "SERVICE_UNAVAILABLE"
   | "UNKNOWN";
 

@@ -553,3 +553,20 @@ async def test_get_session_status_service_unavailable_on_network_error(base_db):
     assert status["connected"] is False
     assert status["phone_number"] is None
 
+
+@pytest.mark.anyio
+async def test_session_surfaces_auth_error_on_waha_401(base_db):
+    """Verify HTTP 401 from WAHA surfaces AUTH_ERROR in status and raises on start_session."""
+    mock_client = AsyncMock(spec=httpx.AsyncClient)
+    resp_401 = MagicMock(spec=httpx.Response)
+    resp_401.status_code = 401
+    mock_client.get.return_value = resp_401
+
+    service = WhatsAppService(db_client=base_db, http_client=mock_client)
+    status = await service.get_session_status("user_xyz")
+    assert status["status"] == "AUTH_ERROR"
+    assert status["connected"] is False
+
+    with pytest.raises(WhatsAppDeliveryError, match="WAHA authentication failed"):
+        await service.start_session("user_xyz")
+
