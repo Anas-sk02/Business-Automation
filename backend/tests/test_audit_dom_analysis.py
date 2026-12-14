@@ -366,3 +366,57 @@ async def test_check_broken_links_none_or_empty_inputs():
     res2 = await service.check_broken_links(["/test"], "")
     assert res2 == {"total_internal_links": 0, "broken_links": [], "broken_link_count": 0}
 
+
+def test_generate_content_evidence_marketing_signals():
+    """Verify generate_content_evidence emits verified marketing signals when absent and skips when present."""
+    service = AuditService(db_client=MagicMock())
+    service.create_evidence_item = lambda **kwargs: kwargs
+
+    missing = service.generate_content_evidence(
+        lead_id="lead_1",
+        audit_id="audit_1",
+        tested_url="https://example.com",
+        screenshots_data={
+            "has_contact_form": True,
+            "has_social_links": False,
+            "social_links": [],
+            "has_meta_pixel": False,
+            "has_google_tag": False,
+            "has_video_content": False,
+            "missing_alt_count": 0,
+            "meta_description": "Desc",
+            "page_title": "Title",
+            "h1_headings": ["Welcome"],
+        },
+        contact_info={"has_phone_on_site": True, "has_email_on_site": True, "has_whatsapp_link": False},
+        link_audit={"broken_link_count": 0, "broken_links": []},
+    )
+    titles = [item["finding_title"] for item in missing]
+    assert "No ad tracking or analytics pixel detected" in titles
+    assert "No promo video or Reels content embedded" in titles
+    assert "No social media profiles linked on website" in titles
+
+    present = service.generate_content_evidence(
+        lead_id="lead_1",
+        audit_id="audit_1",
+        tested_url="https://example.com",
+        screenshots_data={
+            "has_contact_form": True,
+            "has_social_links": True,
+            "social_links": [{"platform": "instagram", "url": "https://instagram.com/ex"}],
+            "has_meta_pixel": True,
+            "has_google_tag": False,
+            "has_video_content": True,
+            "missing_alt_count": 0,
+            "meta_description": "Desc",
+            "page_title": "Title",
+            "h1_headings": ["Welcome"],
+        },
+        contact_info={"has_phone_on_site": True, "has_email_on_site": True, "has_whatsapp_link": True},
+        link_audit={"broken_link_count": 0, "broken_links": []},
+    )
+    present_titles = [item["finding_title"] for item in present]
+    assert "No ad tracking or analytics pixel detected" not in present_titles
+    assert "No promo video or Reels content embedded" not in present_titles
+    assert "No social media profiles linked on website" not in present_titles
+

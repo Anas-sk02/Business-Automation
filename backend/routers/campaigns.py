@@ -35,11 +35,21 @@ async def create_campaign(
     payload = request.model_dump()
     payload["user_id"] = user["id"]
     payload["status"] = "draft"
+    payload["service_category"] = request.service_category.value
+    payload["outreach_tone"] = request.outreach_tone.value
+    payload["custom_pitch_goal"] = (request.custom_pitch_goal or "").strip()
+
     wa_settings = request.whatsapp_settings.model_dump()
     wa_settings["whatsapp_only"] = bool(request.whatsapp_only)
+    wa_settings["service_category"] = payload["service_category"]
+    wa_settings["outreach_tone"] = payload["outreach_tone"]
+    if payload["custom_pitch_goal"]:
+        wa_settings["custom_pitch_goal"] = payload["custom_pitch_goal"]
     payload["whatsapp_settings"] = wa_settings
+
     if not has_migration_003_columns(supabase)["campaigns_ext"]:
-        payload.pop("whatsapp_only", None)
+        for col in ("whatsapp_only", "service_category", "custom_pitch_goal", "outreach_tone"):
+            payload.pop(col, None)
 
     try:
         response = supabase.table("campaigns").insert(payload).execute()
@@ -121,7 +131,7 @@ async def update_campaign(
 ) -> ResponseEnvelope[CampaignResponse]:
     """Update campaign settings for owned campaign."""
     update_data = {
-        k: v for k, v in request.model_dump(exclude_unset=True).items() if v is not None
+        k: v for k, v in request.model_dump(mode="json", exclude_unset=True).items() if v is not None
     }
     if not update_data:
         raise HTTPException(
@@ -129,8 +139,22 @@ async def update_campaign(
             detail="No valid fields provided to update",
         )
 
-    if "whatsapp_settings" in update_data and hasattr(request.whatsapp_settings, "model_dump"):
-        update_data["whatsapp_settings"] = request.whatsapp_settings.model_dump()
+    if "custom_pitch_goal" in update_data:
+        update_data["custom_pitch_goal"] = str(update_data["custom_pitch_goal"]).strip()
+
+    ext_keys = ("whatsapp_only", "service_category", "custom_pitch_goal", "outreach_tone")
+    if "whatsapp_settings" in update_data or any(k in update_data for k in ext_keys):
+        merged_wa = dict(campaign.get("whatsapp_settings") or {})
+        if isinstance(update_data.get("whatsapp_settings"), dict):
+            merged_wa.update(update_data["whatsapp_settings"])
+        for k in ext_keys:
+            if k in update_data:
+                merged_wa[k] = update_data[k]
+        update_data["whatsapp_settings"] = merged_wa
+
+    if not has_migration_003_columns(supabase)["campaigns_ext"]:
+        for col in ext_keys:
+            update_data.pop(col, None)
 
     try:
         response = (

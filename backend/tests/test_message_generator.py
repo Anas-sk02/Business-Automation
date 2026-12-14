@@ -599,3 +599,42 @@ def test_update_draft_request_rejects_disallowed_status():
             message_body="Valid body text",
             status=MessageStatus.SENT,
         )
+
+
+def test_prompt_outreach_tone_and_custom_pitch_goal():
+    """Verify Hinglish/Hindi tone instructions, custom pitch goal, and fixed opt-out line."""
+    lead = {
+        "business_name": "Bright Coaching Classes",
+        "category": "Coaching Institute",
+        "city": "Nagpur",
+        "ai_analysis": {
+            "pitch_angle": "Offer batch admission posters and reel ads",
+            "opportunities": ["No Meta Pixel detected", "No video reels on site"],
+        },
+    }
+    hinglish_campaign = {
+        "service_category": "creative_design",
+        "service_offered": "Poster & Ad Creative Pack",
+        "custom_pitch_goal": "Check if they want monthly admission posters and ad banners",
+        "outreach_tone": "friendly_hinglish",
+    }
+    profile = {"full_name": "Anas", "company_name": "SignalForge Media"}
+    hinglish_prompt = build_message_generation_prompt(
+        lead=lead,
+        campaign=hinglish_campaign,
+        profile=profile,
+        verified_evidence=[],
+    )
+    assert "Indian Hinglish" in hinglish_prompt
+    assert "Roman script" in hinglish_prompt
+    assert "Check if they want monthly admission posters and ad banners" in hinglish_prompt
+    assert "Reply STOP to opt out" in hinglish_prompt
+
+    hindi_prompt = build_message_generation_prompt(
+        lead=lead,
+        campaign={**hinglish_campaign, "outreach_tone": "hindi"},
+        profile=profile,
+        verified_evidence=[],
+    )
+    assert "Devanagari" in hindi_prompt
+    assert "Reply STOP to opt out" in hindi_prompt

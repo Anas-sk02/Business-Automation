@@ -7,9 +7,18 @@ import { api } from "@/lib/api";
 import {
   INDUSTRY_TEMPLATES,
   STANDARD_OPPORTUNITY_SIGNALS,
+  SERVICE_PLAYBOOKS,
+  OUTREACH_TONES,
   getIndustryTemplate,
+  getServicePlaybook,
 } from "@/lib/industry-templates";
-import type { CreateCampaignInput, ResponseEnvelope, Campaign } from "@/types";
+import type {
+  CreateCampaignInput,
+  ResponseEnvelope,
+  Campaign,
+  ServiceCategory,
+  OutreachTone,
+} from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,14 +30,6 @@ import {
   CheckCircle2,
   Loader2,
 } from "lucide-react";
-
-const STANDARD_SERVICES = [
-  "Website Development",
-  "Website Redesign",
-  "Digital Marketing",
-  "SEO & Local Search",
-  "Custom Service",
-];
 
 export default function NewCampaignPage() {
   const router = useRouter();
@@ -42,8 +43,11 @@ export default function NewCampaignPage() {
   const [targetLeads, setTargetLeads] = useState<number>(50);
   const [minRating, setMinRating] = useState<number>(0.0);
 
+  const [serviceCategory, setServiceCategory] = useState<ServiceCategory>("website_build");
   const [serviceOffered, setServiceOffered] = useState("Website Development");
   const [customService, setCustomService] = useState("");
+  const [customPitchGoal, setCustomPitchGoal] = useState("");
+  const [outreachTone, setOutreachTone] = useState<OutreachTone>("conversational_english");
 
   const [selectedSignals, setSelectedSignals] = useState<string[]>([
     "no_website",
@@ -142,7 +146,7 @@ export default function NewCampaignPage() {
       .filter((k) => k.length > 0);
 
     const effectiveService =
-      serviceOffered === "Custom Service" && customService.trim()
+      serviceCategory === "custom_outreach" && customService.trim()
         ? customService.trim()
         : serviceOffered;
 
@@ -155,12 +159,18 @@ export default function NewCampaignPage() {
       target_leads: parsedTargetLeads,
       min_rating: Number(minRating) || 0.0,
       service_offered: effectiveService,
+      service_category: serviceCategory,
+      custom_pitch_goal: customPitchGoal.trim(),
+      outreach_tone: outreachTone,
       signals: selectedSignals,
       whatsapp_settings: {
         auto_send_after_approval: false,
         followup_gap_days: parsedFollowupGap,
         max_followups: parsedMaxFollowups,
         whatsapp_only: whatsappOnly,
+        service_category: serviceCategory,
+        custom_pitch_goal: customPitchGoal.trim(),
+        outreach_tone: outreachTone,
         quiet_hours_start: quietHoursStart || "21:00",
         quiet_hours_end: quietHoursEnd || "09:00",
       },
@@ -359,42 +369,88 @@ export default function NewCampaignPage() {
       <section className="p-6 rounded-md bg-card border border-border space-y-4">
         <div className="border-b border-border pb-3">
           <h2 className="text-base font-semibold text-foreground">
-            2. What you offer
+            2. What you offer &amp; outreach language
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            The service or product pitch aligned with audited findings
+            Pitch websites, ads, banners, videos/Reels, or any custom question in your preferred language
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <Label htmlFor="camp-service">Service offering</Label>
+            <Label htmlFor="camp-service">Service playbook</Label>
             <select
               id="camp-service"
-              value={serviceOffered}
-              onChange={(e) => setServiceOffered(e.target.value)}
+              value={serviceCategory}
+              onChange={(e) => {
+                const nextCat = e.target.value as ServiceCategory;
+                const playbook = getServicePlaybook(nextCat);
+                setServiceCategory(nextCat);
+                setServiceOffered(playbook.serviceOffered);
+                setSelectedSignals(playbook.defaultSignals);
+              }}
               className="w-full h-10 sm:h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
             >
-              {STANDARD_SERVICES.map((s) => (
-                <option key={s} value={s} className="bg-card text-foreground">
-                  {s}
+              {SERVICE_PLAYBOOKS.map((p) => (
+                <option key={p.id} value={p.id} className="bg-card text-foreground">
+                  {p.label}
                 </option>
               ))}
             </select>
+            <p className="text-[11px] text-muted-foreground">
+              {getServicePlaybook(serviceCategory).description}
+            </p>
           </div>
 
-          {serviceOffered === "Custom Service" && (
-            <div className="space-y-1.5">
-              <Label htmlFor="camp-custom-service">Specify custom service</Label>
+          <div className="space-y-1.5">
+            <Label htmlFor="camp-outreach-tone">Outreach language &amp; tone</Label>
+            <select
+              id="camp-outreach-tone"
+              value={outreachTone}
+              onChange={(e) => setOutreachTone(e.target.value as OutreachTone)}
+              className="w-full h-10 sm:h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
+            >
+              {OUTREACH_TONES.map((t) => (
+                <option key={t.id} value={t.id} className="bg-card text-foreground">
+                  {t.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-[11px] text-muted-foreground truncate">
+              Sample: {OUTREACH_TONES.find((t) => t.id === outreachTone)?.preview}
+            </p>
+          </div>
+
+          {serviceCategory === "custom_outreach" && (
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="camp-custom-service">Custom service / offer title</Label>
               <Input
                 id="camp-custom-service"
-                placeholder="Custom service name"
+                placeholder="e.g., Festive Promo Banners + Instagram Ads Bundle"
                 value={customService}
                 onChange={(e) => setCustomService(e.target.value)}
                 className="h-9"
               />
             </div>
           )}
+
+          <div className="space-y-1.5 md:col-span-2">
+            <Label htmlFor="camp-custom-pitch">
+              Exact offer or question to ask prospects (Optional)
+            </Label>
+            <textarea
+              id="camp-custom-pitch"
+              rows={2}
+              maxLength={1000}
+              placeholder={getServicePlaybook(serviceCategory).pitchPlaceholder}
+              value={customPitchGoal}
+              onChange={(e) => setCustomPitchGoal(e.target.value)}
+              className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground placeholder:text-muted-foreground"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              AI will lead every WhatsApp message with this exact offer or question instead of generic website pitches.
+            </p>
+          </div>
         </div>
       </section>
 

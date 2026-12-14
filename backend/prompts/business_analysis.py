@@ -88,10 +88,22 @@ def build_business_analysis_prompt(
     industry_key = campaign.get("industry")
 
     # 1. Campaign Context Section
+    wa_settings = campaign.get("whatsapp_settings") if isinstance(campaign.get("whatsapp_settings"), dict) else {}
+    service_category = _sanitize_lead_field(
+        campaign.get("service_category") or wa_settings.get("service_category"),
+        "website_build",
+    )
+    custom_pitch_goal = _sanitize_lead_field(
+        campaign.get("custom_pitch_goal") or wa_settings.get("custom_pitch_goal"),
+        "",
+    )
+
     campaign_context = (
         f"=== CAMPAIGN CONTEXT ===\n"
         f"Our Company: {company_name}\n"
+        f"Service Playbook: {service_category}\n"
         f"Service We Offer: {service_offered}\n"
+        f"Specific Offer / Question to Pitch: {custom_pitch_goal or 'Tailored pitch for the service above'}\n"
         f"Target Industry: {industry_label}\n"
     )
 
@@ -136,7 +148,10 @@ def build_business_analysis_prompt(
         contact_form_str = "Yes" if audit.get("has_contact_form") else "No"
         phone_on_site_str = "Yes" if audit.get("has_phone_on_site") else "No"
         email_on_site_str = "Yes" if audit.get("has_email_on_site") else "No"
-        wa_link_str = "Yes" if audit.get("has_whatsapp_link") else "No"
+        wa_link_str = "Yes" if (audit.get("has_whatsapp_link") or audit.get("has_whatsapp_widget")) else "No"
+        meta_pixel_str = "Yes" if audit.get("has_meta_pixel") else "No"
+        google_tag_str = "Yes" if audit.get("has_google_tag") else "No"
+        video_content_str = "Yes" if audit.get("has_video_content") else "No"
 
         social_links = audit.get("social_links") or []
         social_labels = []
@@ -191,7 +206,10 @@ def build_business_analysis_prompt(
             f"Contact Form Found: {contact_form_str}\n"
             f"Phone on Website: {phone_on_site_str}\n"
             f"Email on Website: {email_on_site_str}\n"
-            f"WhatsApp Link: {wa_link_str}\n"
+            f"WhatsApp Link / Widget: {wa_link_str}\n"
+            f"Meta Pixel Installed: {meta_pixel_str}\n"
+            f"Google Ads / Analytics Tag: {google_tag_str}\n"
+            f"Promo Video / Reels Content: {video_content_str}\n"
             f"Social Media Links: {social_str}\n\n"
             f"Lighthouse Scores:\n" + "\n".join(lh_lines) + "\n\n"
             f"{chr(10).join(broken_lines)}\n\n"
@@ -252,13 +270,14 @@ Produce a JSON response matching this EXACT structure:
       "recommendation": "Specific actionable recommendation addressing this issue"
     }
   ],
-  "recommended_service": "The specific service from our offerings that best matches their needs",
-  "pitch_angle": "A 1-2 sentence explanation of how our service addresses their highest-leverage gap",
+  "recommended_service": "The specific service from our offerings (aligned to our Service Playbook and Specific Offer above) that best fits them",
+  "pitch_angle": "A 1-2 sentence explanation of how our exact offer/question addresses their highest-leverage gap",
   "confidence": "high | medium | low"
 }
 
 === CRITICAL RULES (ZERO TOLERANCE FOR HALLUCINATION) ===
-1. ONLY reference information explicitly listed in the evidence and business data above.
+1. Tailor opportunities and pitch_angle strictly to the Service Playbook, Service We Offer, and Specific Offer / Question above. Do NOT default to recommending a new website when we are offering Ads, Banners, Video/Reels, GMB growth, Automation, or a Custom Question unless directly relevant.
+2. ONLY reference information explicitly listed in the evidence and business data above.
 2. DO NOT invent: revenue numbers, customer counts, sales drops, owner names, or complaints.
 3. DO NOT claim the website is "broken" or "down" if it loaded successfully (HTTP 200).
 4. DO NOT claim "customers are leaving" or "losing sales" without concrete proof. Use cautious wording: "may cause visitors to drop off", "could impact smartphone conversion".

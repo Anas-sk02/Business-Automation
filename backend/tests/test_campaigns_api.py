@@ -433,3 +433,60 @@ def test_list_campaigns_invalid_pagination():
     assert res2.json()["error_code"] == "VALIDATION_ERROR"
 
     app.dependency_overrides.clear()
+
+
+def test_create_campaign_multi_service_playbook_and_tone():
+    """Verify POST /api/campaigns persists service_category, custom_pitch_goal, and outreach_tone."""
+    app.dependency_overrides[get_current_user] = lambda: MOCK_USER_1
+
+    payload = {
+        **VALID_CREATE_PAYLOAD,
+        "service_category": "creative_design",
+        "service_offered": "Banners, Posters & Graphic Design",
+        "custom_pitch_goal": "Ask if they need festival offer banners and Instagram creatives",
+        "outreach_tone": "friendly_hinglish",
+    }
+
+    mock_insert = MagicMock()
+    mock_insert.execute.return_value = MagicMock(
+        data=[
+            {
+                "id": SAMPLE_CAMPAIGN_ID,
+                "user_id": MOCK_USER_1["id"],
+                "status": "draft",
+                "created_at": "2026-12-14T10:00:00Z",
+                **payload,
+                "whatsapp_only": True,
+                "whatsapp_settings": {
+                    **payload["whatsapp_settings"],
+                    "whatsapp_only": True,
+                    "service_category": "creative_design",
+                    "custom_pitch_goal": payload["custom_pitch_goal"],
+                    "outreach_tone": "friendly_hinglish",
+                },
+            }
+        ]
+    )
+
+    with (
+        patch(
+            "backend.routers.campaigns.has_migration_003_columns",
+            return_value={"leads_wa": True, "campaigns_ext": True, "audits_mkt": True},
+        ),
+        patch("backend.routers.campaigns.supabase.table") as mock_table,
+    ):
+        mock_table.return_value.insert.return_value = mock_insert
+        response = client.post("/api/campaigns", json=payload)
+
+    app.dependency_overrides.clear()
+
+    assert response.status_code == 201
+    data = response.json()["data"]
+    assert data["service_category"] == "creative_design"
+    assert data["outreach_tone"] == "friendly_hinglish"
+    assert data["custom_pitch_goal"] == payload["custom_pitch_goal"]
+    inserted_payload = mock_table.return_value.insert.call_args[0][0]
+    assert inserted_payload["service_category"] == "creative_design"
+    assert inserted_payload["outreach_tone"] == "friendly_hinglish"
+    assert inserted_payload["whatsapp_settings"]["service_category"] == "creative_design"
+    assert inserted_payload["whatsapp_settings"]["outreach_tone"] == "friendly_hinglish"

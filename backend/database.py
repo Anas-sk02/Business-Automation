@@ -12,6 +12,7 @@ supabase: Client = create_client(
 _SCHEMA_003_CACHE: Dict[str, Any] = {
     "leads_wa": None,
     "campaigns_ext": None,
+    "audits_mkt": None,
     "checked_at": 0.0,
 }
 
@@ -25,12 +26,13 @@ def has_migration_003_columns(db_client: Optional[Any] = None) -> Dict[str, bool
     """Detect whether migration 003 columns are live in Postgres without crashing unmigrated DBs."""
     client = db_client or supabase
     if type(client).__module__.startswith("unittest.mock"):
-        return {"leads_wa": False, "campaigns_ext": False}
+        return {"leads_wa": False, "campaigns_ext": False, "audits_mkt": False}
 
     now = time.monotonic()
     if (
         _SCHEMA_003_CACHE["leads_wa"] is True
         and _SCHEMA_003_CACHE["campaigns_ext"] is True
+        and _SCHEMA_003_CACHE["audits_mkt"] is True
     ) or (
         _SCHEMA_003_CACHE["leads_wa"] is not None
         and (now - float(_SCHEMA_003_CACHE["checked_at"])) < 60.0
@@ -38,10 +40,12 @@ def has_migration_003_columns(db_client: Optional[Any] = None) -> Dict[str, bool
         return {
             "leads_wa": bool(_SCHEMA_003_CACHE["leads_wa"]),
             "campaigns_ext": bool(_SCHEMA_003_CACHE["campaigns_ext"]),
+            "audits_mkt": bool(_SCHEMA_003_CACHE["audits_mkt"]),
         }
 
     leads_wa = False
     campaigns_ext = False
+    audits_mkt = False
     try:
         client.table("leads").select("phone_type,whatsapp_status").limit(1).execute()
         leads_wa = True
@@ -54,10 +58,17 @@ def has_migration_003_columns(db_client: Optional[Any] = None) -> Dict[str, bool
     except Exception:
         campaigns_ext = False
 
+    try:
+        client.table("website_audits").select("has_meta_pixel,has_google_tag,has_video_content").limit(1).execute()
+        audits_mkt = True
+    except Exception:
+        audits_mkt = False
+
     _SCHEMA_003_CACHE["leads_wa"] = leads_wa
     _SCHEMA_003_CACHE["campaigns_ext"] = campaigns_ext
+    _SCHEMA_003_CACHE["audits_mkt"] = audits_mkt
     _SCHEMA_003_CACHE["checked_at"] = now
-    return {"leads_wa": leads_wa, "campaigns_ext": campaigns_ext}
+    return {"leads_wa": leads_wa, "campaigns_ext": campaigns_ext, "audits_mkt": audits_mkt}
 
 
 def check_database_connection() -> bool:

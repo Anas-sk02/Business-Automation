@@ -15,6 +15,7 @@ import type {
 } from "@/types";
 import { DiscoveryProgress } from "@/components/campaign/DiscoveryProgress";
 import { LeadTable } from "@/components/lead/LeadTable";
+import { getOutreachToneLabel, getServicePlaybook } from "@/lib/industry-templates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -680,7 +681,16 @@ function CampaignDetailContent({
             </div>
             <div>
               <span className="text-muted-foreground block">Service offered</span>
-              <span className="font-medium text-foreground">{campaign.service_offered}</span>
+              <span className="font-medium text-foreground">
+                {campaign.service_offered ||
+                  getServicePlaybook(campaign.service_category).label}
+              </span>
+            </div>
+            <div>
+              <span className="text-muted-foreground block">Outreach language</span>
+              <span className="font-medium text-foreground">
+                {getOutreachToneLabel(campaign.outreach_tone)}
+              </span>
             </div>
             <div>
               <span className="text-muted-foreground block">Target leads</span>
@@ -688,6 +698,14 @@ function CampaignDetailContent({
                 {campaign.target_leads}
               </span>
             </div>
+            {campaign.custom_pitch_goal && (
+              <div className="col-span-2 pt-1 border-t border-border/60">
+                <span className="text-muted-foreground block">Offer / Question goal</span>
+                <span className="font-medium text-foreground">
+                  {campaign.custom_pitch_goal}
+                </span>
+              </div>
+            )}
           </div>
 
           {campaign.keywords && campaign.keywords.length > 0 && (

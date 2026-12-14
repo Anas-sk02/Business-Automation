@@ -42,6 +42,35 @@ def build_message_generation_prompt(
     location = _clean(lead.get("address") or lead.get("city") or campaign.get("location") or "your area", 150)
     industry = _clean(campaign.get("industry_label") or lead.get("category") or "local business", 100)
     service_offered = _clean(campaign.get("service_offered") or "Digital Growth & Web Solutions", 150)
+    wa_settings = campaign.get("whatsapp_settings") if isinstance(campaign.get("whatsapp_settings"), dict) else {}
+    service_category = _clean(
+        campaign.get("service_category") or wa_settings.get("service_category") or "website_build",
+        60,
+    )
+    custom_pitch_goal = _clean(
+        campaign.get("custom_pitch_goal") or wa_settings.get("custom_pitch_goal") or "",
+        400,
+    )
+    outreach_tone = _clean(
+        campaign.get("outreach_tone") or wa_settings.get("outreach_tone") or "conversational_english",
+        40,
+    ).lower()
+
+    if outreach_tone == "friendly_hinglish":
+        tone_guidance = (
+            "Write in natural, warm Indian Hinglish (Roman script — e.g. 'Namaste / Hi ... aapke clinic/business ke liye...'). "
+            "Use respectful 'aap', everyday conversational Hindi-English phrasing that Indian shop/clinic owners reply to naturally on WhatsApp. "
+            "Avoid stiff corporate English."
+        )
+    elif outreach_tone == "hindi":
+        tone_guidance = (
+            "Write in polite, clear, easy-to-read Hindi (Devanagari script) suited for Indian local business owners on WhatsApp. "
+            "Keep sentences short and respectful ('आप'), avoiding complex pure-Sanskrit vocabulary."
+        )
+    else:
+        tone_guidance = (
+            "Write in warm, conversational Indian business English (short, clear, zero corporate jargon)."
+        )
 
     sender_name = _clean(profile.get("full_name") or "Business Specialist", 100)
     sender_company = _clean(profile.get("company_name") or "SignalForge Partner", 100)
@@ -52,7 +81,7 @@ def build_message_generation_prompt(
     evidence_lines: List[str] = []
     if verified_evidence:
         for idx, ev in enumerate(verified_evidence[:10], 1):
-            title = _clean(ev.get("title") or ev.get("finding") or "Observed issue", 120)
+            title = _clean(ev.get("title") or ev.get("finding_title") or ev.get("finding") or "Observed issue", 120)
             desc = _clean(ev.get("description") or ev.get("recommendation") or "", 300)
             evidence_lines.append(f"{idx}. {title}: {desc}")
     evidence_text = "\n".join(evidence_lines) if evidence_lines else "None (No website or clean baseline audit)"
@@ -76,6 +105,7 @@ def build_message_generation_prompt(
         f"### CONTEXT: FOLLOW-UP OUTREACH #{followup_attempt}\n"
         f"- This is follow-up #{followup_attempt} to an earlier message that received no reply.\n"
         f"- Keep the message extra concise (under 75 words), warm, polite, and respectful.\n"
+        f"- Match the requested Language & Tone ({outreach_tone}).\n"
         f"- Do NOT make the prospect feel guilty or rushed. Gently check if they had a chance to review the previous note.\n"
         f"- End with a low-friction question and the mandatory opt-out line.\n"
         if followup_attempt > 0
@@ -89,36 +119,44 @@ def build_message_generation_prompt(
     )
     default_template_name = "business_website_intro" if has_website else "no_website_outreach"
 
+    offer_anchor_text = (
+        f"- Exact Campaign Offer / Question to Pitch (PRIMARY GOAL): {custom_pitch_goal}\n"
+        if custom_pitch_goal
+        else ""
+    )
+
     prompt = f"""You are an elite, highly professional B2B outreach copywriter for SignalForge AI.
-Your job is to write a warm, respectful, concise WhatsApp outreach message from a digital service provider to a business owner.
+Your job is to write a warm, respectful, concise WhatsApp outreach message from a service provider to a business owner.
 
 ### SENDER INFORMATION
 - Sender Name: {sender_name}
 - Sender Company: {sender_company}
+- Service Playbook: {service_category}
 - Service Offered: {service_offered} (Recommended Angle: {recommended_service})
+{offer_anchor_text}- Requested Language & Tone: {outreach_tone}
 
 ### PROSPECT BUSINESS
 - Business Name: {business_name}
 - Industry / Niche: {industry}
 - Location: {location}
-- Website URL: {website_url if has_website else 'NO WEBSITE (Prospect currently operates without a website)'}
-- Pitch Angle from Analysis: {pitch_angle or 'Help local business enhance their customer acquisition'}
+- Website URL: {website_url if has_website else 'NO WEBSITE listed'}
+- Pitch Angle from Analysis: {pitch_angle or 'Help local business grow customers with our service'}
 
-### VERIFIED AUDIT EVIDENCE (USE ONLY THESE FACTS)
+### VERIFIED AUDIT EVIDENCE (USE ONLY THESE FACTS IF RELEVANT TO THE SERVICE)
 {evidence_text}
 
 ### MANDATORY OUTREACH GUIDELINES
-1. **Fact-Based & Honest:**
-   - Mention ONLY issues that appear in the VERIFIED AUDIT EVIDENCE list above.
-   - If the business has NO website, focus respectfully on how a mobile-friendly site helps local customers find them.
+1. **Service & Offer First:**
+   - Lead with the **Service Offered** and **Exact Campaign Offer / Question** above (for example: Meta/Google Ads, Festive Banners, Reels/Video, Chatbot, Website, or Custom Question).
+   - ONLY mention website/marketing findings from VERIFIED AUDIT EVIDENCE when they genuinely support this specific offer — never force "your website is slow" if we are pitching Banners, Reels, or a direct question.
    - NEVER claim lost revenue, specific lost customer numbers, or fabricated negative reviews.
    - NEVER use false urgency ("act now", "limited time offer").
-2. **Formatting & Length:**
-   - WhatsApp-native style: 3 to 4 short, readable paragraphs (around 70 to 120 words total).
-   - Conversational, warm, and professional tone tailored to Indian SMB owners (no jargon).
-   - Clear and soft Call to Action (e.g., "Would you be open to a quick 5-minute call or WhatsApp chat this week?").
+2. **Language, Formatting & Length:**
+   - **Language & Tone Rule:** {tone_guidance}
+   - WhatsApp-native style: 3 to 4 short, readable paragraphs (around 60 to 110 words total).
+   - End with a soft, direct question/CTA inviting a quick reply.
 3. **Mandatory Opt-Out:**
-   - The very last line of the message body MUST be exactly:
+   - The very last line of the message body MUST be in English exactly as:
      "Reply STOP to opt out"
 4. **Template Variables for Fallback:**
    - Provide standard Twilio template variables matching:

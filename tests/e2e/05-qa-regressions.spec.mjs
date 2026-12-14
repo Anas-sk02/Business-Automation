@@ -521,4 +521,109 @@ test.describe("Phase 7 Regression Suite", () => {
     // Verify WhatsApp button exists in campaign actions
     await expect(page.locator('button:has-text("Verify WhatsApp")')).toBeVisible();
   });
+
+  test("[P2-MULTI] Multi-service playbook, custom pitch, and outreach tone flow end-to-end", async ({ page }) => {
+    await signInAsTestUser(page);
+    const campaignId = "22222222-2222-2222-2222-222222222222";
+    let postedBody = null;
+    let savedCampaign = null;
+
+    await page.route("**/api/campaigns", async (route) => {
+      if (route.request().method() === "POST") {
+        postedBody = route.request().postDataJSON();
+        savedCampaign = {
+          id: campaignId,
+          user_id: "test-user",
+          status: "draft",
+          created_at: new Date().toISOString(),
+          ...postedBody,
+          whatsapp_settings: {
+            ...postedBody.whatsapp_settings,
+            whatsapp_only: postedBody.whatsapp_only,
+            service_category: postedBody.service_category,
+            custom_pitch_goal: postedBody.custom_pitch_goal,
+            outreach_tone: postedBody.outreach_tone,
+          },
+        };
+        await route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({ data: savedCampaign, message: "Created" }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.route(`**/api/campaigns/${campaignId}`, async (route) => {
+      if (route.request().method() === "GET" && savedCampaign) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ data: savedCampaign, message: "OK" }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await page.route(`**/api/campaigns/${campaignId}/analytics**`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            campaign_id: campaignId,
+            total_leads: 0,
+            qualified_leads: 0,
+            audited_leads: 0,
+            messages_sent: 0,
+            replies_received: 0,
+            deals_won: 0,
+          },
+          message: "OK",
+        }),
+      });
+    });
+
+    await page.route(`**/api/leads?campaign_id=${campaignId}**`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: [], total: 0, page: 1, page_size: 200 }),
+      });
+    });
+
+    await page.goto("/campaigns/new", { waitUntil: "networkidle" });
+    await page.fill("#camp-name", "Nagpur Festival Banners Campaign");
+    await page.fill("#camp-location", "Nagpur");
+
+    await page.selectOption("#camp-service", "custom_outreach");
+    await expect(page.locator("#camp-custom-service")).toBeVisible();
+
+    await page.selectOption("#camp-service", "creative_design");
+    await expect(page.locator("#camp-custom-service")).toHaveCount(0);
+    await expect(page.locator("main")).toContainText("Pitch festive banners, offer flyers, social creatives, and branding kits.");
+
+    await page.selectOption("#camp-outreach-tone", "friendly_hinglish");
+    await page.fill("#camp-custom-pitch", "Ask if they want 8 festival poster banners monthly");
+
+    const socialCheckbox = page.locator("label", { hasText: "No social media profiles linked" }).locator('[data-slot="checkbox"]');
+    const videoCheckbox = page.locator("label", { hasText: "No promo video or Reels embeds" }).locator('[data-slot="checkbox"]');
+    await expect(socialCheckbox).toHaveAttribute("aria-checked", "true");
+    await expect(videoCheckbox).toHaveAttribute("aria-checked", "true");
+
+    await page.click("button:has-text('Save & open campaign')");
+    await page.waitForURL(`**/campaigns/${campaignId}`);
+
+    expect(postedBody).toBeTruthy();
+    expect(postedBody.service_category).toBe("creative_design");
+    expect(postedBody.service_offered).toBe("Banners & Graphic Design");
+    expect(postedBody.outreach_tone).toBe("friendly_hinglish");
+    expect(postedBody.custom_pitch_goal).toBe("Ask if they want 8 festival poster banners monthly");
+
+    await expect(page.locator("main")).toContainText("Banners & Graphic Design");
+    await expect(page.locator("main")).toContainText("Friendly Hinglish");
+    await expect(page.locator("main")).toContainText("Ask if they want 8 festival poster banners monthly");
+  });
 });

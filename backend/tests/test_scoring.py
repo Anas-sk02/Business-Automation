@@ -331,3 +331,53 @@ class TestLocationAndIndustryScoring:
         assert res_unreg.breakdown.phone == 0
         assert res_unreg.qualifies is False
         assert res_unreg.contactable_via_whatsapp is False
+
+
+class TestMultiServiceScoring:
+    def test_offer_aware_scoring_non_website_playbooks(self):
+        base_lead = {
+            "category": "Dental Clinic",
+            "address": "Dharampeth, Nagpur",
+            "phone": "+919876543210",
+            "phone_type": "mobile",
+            "whatsapp_status": "registered",
+            "email": "hello@smile.in",
+            "website_url": "https://smile.in",
+            "rating": 4.2,
+            "review_count": 6,
+        }
+        healthy_audit = {
+            "has_ssl": True,
+            "load_time_ms": 1200,
+            "mobile_responsive": True,
+            "has_contact_form": True,
+            "has_whatsapp_link": False,
+            "has_social_links": False,
+            "has_meta_pixel": False,
+            "has_google_tag": False,
+            "has_video_content": False,
+            "is_accessible": True,
+        }
+        for playbook in (
+            "performance_ads",
+            "creative_design",
+            "video_reels",
+            "social_media",
+            "gmb_growth",
+            "automation_chatbot",
+            "custom_outreach",
+        ):
+            campaign = {
+                "industry": "clinics",
+                "location": "Nagpur",
+                "keywords": ["clinic"],
+                "service_category": playbook,
+                "custom_pitch_goal": "Ask if they want festival banners & WhatsApp ads",
+            }
+            result = ScoringService.calculate_score(
+                lead=base_lead,
+                campaign=campaign,
+                audit=healthy_audit,
+            )
+            assert result.breakdown.website >= 12, f"Expected offer-aware issue points for {playbook}"
+            assert result.qualifies is True, f"Healthy website should still qualify for {playbook}"

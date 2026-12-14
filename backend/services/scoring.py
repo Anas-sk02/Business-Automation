@@ -133,25 +133,116 @@ class ScoringService:
             return 0, f"Address outside target area ({campaign_loc.title()}) (+0)"
 
     @classmethod
+    def _resolve_service_category(cls, campaign: Optional[Dict[str, Any]]) -> str:
+        """Resolve canonical service_category with JSONB and default fallback."""
+        camp = campaign or {}
+        wa_settings = camp.get("whatsapp_settings") if isinstance(camp.get("whatsapp_settings"), dict) else {}
+        cat = str(
+            camp.get("service_category")
+            or wa_settings.get("service_category")
+            or "website_build"
+        ).strip().lower()
+        return cat or "website_build"
+
+    @classmethod
     def _calculate_website_issues(
         cls,
         lead: Dict[str, Any],
         audit: Optional[Dict[str, Any]] = None,
         evidence_items: Optional[List[Dict[str, Any]]] = None,
+        campaign: Optional[Dict[str, Any]] = None,
     ) -> tuple[int, str]:
-        """Component 3: Website issues (max 25 points).
+        """Component 3: Offer-aware opportunity fit (max 25 points).
 
-        Per docs/decisions.md Section 6:
-        No website = 25. Otherwise sum per finding: critical 10, high 7, medium 4, low 2, capped at 25.
+        Adapts scoring criteria to campaign.service_category so Ads, Banners,
+        Reels/Video, Social Media, GMB, Automation, and Custom pitches are not
+        unfairly penalized when a prospect already has a working website.
         """
         audit = audit or {}
         evidence_items = evidence_items or []
+        service_category = cls._resolve_service_category(campaign)
 
         raw_url = lead.get("website_url") or audit.get("tested_url")
         website_url = str(raw_url).strip() if raw_url else ""
         if website_url.lower() in INVALID_PLACEHOLDERS:
             website_url = ""
 
+        # Non-website service playbooks evaluate marketing, creative, GMB, or custom fit
+        if service_category == "custom_outreach":
+            return 25, "Direct custom offer / outreach campaign target (+25)"
+
+        if service_category == "performance_ads":
+            pts = 0
+            notes: List[str] = []
+            has_pixel = bool(audit.get("has_meta_pixel") or audit.get("has_google_tag"))
+            if not website_url or not has_pixel:
+                pts += 15
+                notes.append("missing ad conversion pixel/tracking")
+            if not (audit.get("has_contact_form") or audit.get("has_whatsapp_link") or audit.get("has_whatsapp_widget")):
+                pts += 10
+                notes.append("no online lead-capture CTA")
+            pts = min(25, pts)
+            return (
+                (pts, f"Ads opportunity: {', '.join(notes)} (+{pts})")
+                if pts > 0
+                else (5, "Baseline paid ads candidate (+5)")
+            )
+
+        if service_category in ("creative_design", "video_reels", "social_media"):
+            pts = 0
+            notes = []
+            social_links = audit.get("social_links") or []
+            if not website_url or len(social_links) < 2:
+                pts += 12
+                notes.append("limited linked social channels")
+            if not bool(audit.get("has_video_content")):
+                pts += 8
+                notes.append("no promo video/Reels detected")
+            if int(lead.get("review_count") or 0) >= 5:
+                pts += 5
+                notes.append("active local customer base")
+            pts = min(25, pts)
+            return (
+                (pts, f"Creative & social opportunity: {', '.join(notes)} (+{pts})")
+                if pts > 0
+                else (5, "Baseline creative outreach candidate (+5)")
+            )
+
+        if service_category == "gmb_growth":
+            reviews = int(lead.get("review_count") or 0)
+            rating_val = lead.get("rating")
+            pts = 0
+            notes = []
+            if reviews < 25:
+                pts += 15
+                notes.append(f"low Google review volume ({reviews})")
+            if rating_val is None or float(rating_val) < 4.3:
+                pts += 10
+                notes.append("room to grow local rating/visibility")
+            pts = min(25, pts)
+            return (
+                (pts, f"Maps growth opportunity: {', '.join(notes)} (+{pts})")
+                if pts > 0
+                else (5, "Established Maps profile (+5)")
+            )
+
+        if service_category == "automation_chatbot":
+            pts = 0
+            notes = []
+            if not (audit.get("has_whatsapp_link") or audit.get("has_whatsapp_widget")):
+                pts += 15
+                notes.append("no WhatsApp chat widget")
+            if not audit.get("has_contact_form"):
+                pts += 10
+                notes.append("no instant enquiry form")
+            pts = min(25, pts)
+            return (
+                (pts, f"Automation opportunity: {', '.join(notes)} (+{pts})")
+                if pts > 0
+                else (5, "Baseline automation candidate (+5)")
+            )
+
+        # Default: website_build (original website-flaw scoring per docs/decisions.md Section 6)
         # Case 1: No website registered or audit confirmed no website
         if not website_url or (audit.get("page_loads") is False and not audit.get("tested_url")):
             return 25, "No website found: prime candidate for digital web setup (+25)"
@@ -328,8 +419,13 @@ class ScoringService:
         # 2. Location (max 15)
         p_location, r_location = cls._calculate_location_match(lead, campaign)
 
-        # 3. Website issues (max 25)
-        p_website, r_website = cls._calculate_website_issues(lead, audit, evidence_items)
+        # 3. Offer / Opportunity fit (max 25)
+        p_website, r_website = cls._calculate_website_issues(
+            lead,
+            audit,
+            evidence_items,
+            campaign=campaign,
+        )
 
         # 4. Evidence quality (max 15)
         p_evidence, r_evidence = cls._calculate_evidence_quality(verification_result)

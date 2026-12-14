@@ -50,11 +50,26 @@ export interface DiscoveryStatus {
   completed_at?: string | null;
 }
 
+export type ServiceCategory =
+  | "website_build"
+  | "performance_ads"
+  | "creative_design"
+  | "video_reels"
+  | "social_media"
+  | "gmb_growth"
+  | "automation_chatbot"
+  | "custom_outreach";
+
+export type OutreachTone = "conversational_english" | "friendly_hinglish" | "hindi";
+
 export interface WhatsAppSettings {
   auto_send_after_approval: boolean;
   followup_gap_days: number;
   max_followups: number;
   whatsapp_only?: boolean;
+  service_category?: ServiceCategory;
+  custom_pitch_goal?: string;
+  outreach_tone?: OutreachTone;
   quiet_hours_start: string;
   quiet_hours_end: string;
 }
@@ -70,6 +85,9 @@ export interface Campaign {
   target_leads: number;
   min_rating: number;
   service_offered: string;
+  service_category?: ServiceCategory;
+  custom_pitch_goal?: string;
+  outreach_tone?: OutreachTone;
   signals: string[];
   whatsapp_settings: WhatsAppSettings;
   whatsapp_only?: boolean;
@@ -94,6 +112,9 @@ export interface CreateCampaignInput {
   target_leads: number;
   min_rating: number;
   service_offered: string;
+  service_category?: ServiceCategory;
+  custom_pitch_goal?: string;
+  outreach_tone?: OutreachTone;
   signals: string[];
   whatsapp_settings?: Partial<WhatsAppSettings>;
   whatsapp_only?: boolean;
@@ -109,6 +130,9 @@ export interface UpdateCampaignInput {
   target_leads?: number;
   min_rating?: number;
   service_offered?: string;
+  service_category?: ServiceCategory;
+  custom_pitch_goal?: string;
+  outreach_tone?: OutreachTone;
   signals?: string[];
   whatsapp_settings?: Partial<WhatsAppSettings>;
   whatsapp_only?: boolean;

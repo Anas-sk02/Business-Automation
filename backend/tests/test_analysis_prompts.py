@@ -409,3 +409,38 @@ class TestBusinessAnalysisPromptBuilder:
         assert "No website URL was found in the available discovery sources" in prompt
         assert "Outreach should recommend verifying their digital presence" in prompt
         assert "If no website was found, do NOT say \"their website is terrible\"" in prompt
+
+    def test_build_prompt_multi_service_custom_pitch_and_marketing_signals(self):
+        lead = {
+            "business_name": "Glow Salon & Studio",
+            "category": "Beauty Salon",
+            "city": "Pune",
+            "website_url": "https://glowsalon.in",
+            "rating": 4.4,
+            "review_count": 32,
+        }
+        campaign = {
+            "industry": "salons",
+            "service_category": "creative_design",
+            "service_offered": "Festival Banners & Ad Creatives",
+            "custom_pitch_goal": "Ask if they want 10 festive poster & reel templates each month",
+            "outreach_tone": "friendly_hinglish",
+        }
+        audit = {
+            "page_loads": True,
+            "has_meta_pixel": False,
+            "has_google_tag": True,
+            "has_video_content": False,
+            "has_whatsapp_link": False,
+        }
+        prompt = build_business_analysis_prompt(
+            lead=lead,
+            campaign=campaign,
+            audit=audit,
+            evidence_items=[],
+        )
+        assert "creative_design" in prompt
+        assert "Ask if they want 10 festive poster & reel templates each month" in prompt
+        assert "Meta Pixel Installed: No" in prompt
+        assert "Google Ads / Analytics Tag: Yes" in prompt
+        assert "Promo Video / Reels Content: No" in prompt

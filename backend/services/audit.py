@@ -19,7 +19,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 import phonenumbers
 
-from backend.database import get_supabase_client
+from backend.database import get_supabase_client, has_migration_003_columns
 
 logger = logging.getLogger("signalforge.audit")
 
@@ -406,6 +406,10 @@ class AuditService:
             "has_alt_texts": True,
             "missing_alt_count": 0,
             "has_contact_form": False,
+            "has_meta_pixel": False,
+            "has_google_tag": False,
+            "has_video_content": False,
+            "has_whatsapp_widget": False,
             "raw_hrefs": [],
             "body_text": "",
         }
@@ -476,6 +480,32 @@ class AuditService:
                                 const anchorElements = Array.from(document.querySelectorAll('a[href]'));
                                 const rawHrefs = anchorElements.map(a => a.getAttribute('href') || '').filter(Boolean).slice(0, 200);
                                 const bodyText = document.body ? (document.body.innerText || '') : '';
+                                const htmlSlice = docEl ? docEl.innerHTML.slice(0, 120000).toLowerCase() : '';
+                                const scriptSrcs = Array.from(document.querySelectorAll('script[src]'))
+                                    .map(s => (s.getAttribute('src') || '').toLowerCase())
+                                    .join(' ');
+                                const hasMetaPixel =
+                                    scriptSrcs.includes('connect.facebook.net') ||
+                                    scriptSrcs.includes('fbevents.js') ||
+                                    htmlSlice.includes('fbq(');
+                                const hasGoogleTag =
+                                    scriptSrcs.includes('googletagmanager.com') ||
+                                    scriptSrcs.includes('google-analytics.com') ||
+                                    scriptSrcs.includes('googleadservices.com') ||
+                                    htmlSlice.includes('gtag(');
+                                const videoIframes = Array.from(document.querySelectorAll('iframe[src]'))
+                                    .map(f => (f.getAttribute('src') || '').toLowerCase());
+                                const hasVideoEmbed =
+                                    document.querySelectorAll('video').length > 0 ||
+                                    videoIframes.some(s => s.includes('youtube') || s.includes('youtu.be') || s.includes('vimeo') || s.includes('instagram.com/reel'));
+                                const hasVideoHref = rawHrefs.some(h => {
+                                    const lh = h.toLowerCase();
+                                    return lh.includes('youtube.com/watch') || lh.includes('youtu.be/') || lh.includes('vimeo.com/') || lh.includes('instagram.com/reel');
+                                });
+                                const hasWhatsappHref = rawHrefs.some(h => {
+                                    const lh = h.toLowerCase();
+                                    return lh.includes('wa.me/') || lh.includes('api.whatsapp.com') || lh.includes('whatsapp.com/send');
+                                });
 
                                 return {
                                     page_title: title,
@@ -484,6 +514,10 @@ class AuditService:
                                     has_alt_texts: hasAltTexts,
                                     missing_alt_count: missingAltCount,
                                     has_contact_form: hasContactForm,
+                                    has_meta_pixel: hasMetaPixel,
+                                    has_google_tag: hasGoogleTag,
+                                    has_video_content: hasVideoEmbed || hasVideoHref,
+                                    has_whatsapp_widget: hasWhatsappHref,
                                     raw_hrefs: rawHrefs,
                                     body_text: bodyText.slice(0, 10000)
                                 };
@@ -890,6 +924,59 @@ class AuditService:
                 severity="info",
                 verification_status="verified",
                 evidence_data={"has_whatsapp_link": True},
+                tested_url=tested_url,
+            )
+            if item:
+                created_items.append(item)
+
+        # 8. Marketing & creative signals (for Ads, Banners, Reels, and Social campaigns)
+        has_meta_pixel = bool(screenshots_data.get("has_meta_pixel", False))
+        has_google_tag = bool(screenshots_data.get("has_google_tag", False))
+        if "has_meta_pixel" in screenshots_data and not has_meta_pixel and not has_google_tag:
+            item = self.create_evidence_item(
+                lead_id=lead_id,
+                audit_id=audit_id,
+                finding_title="No ad tracking or analytics pixel detected",
+                description=(
+                    "Website HTML has no Meta Pixel, Google Tag Manager, or Google Analytics tracking tag, "
+                    "indicating paid ad campaigns may lack retargeting and conversion tracking."
+                ),
+                evidence_type="content_scan",
+                severity="medium",
+                verification_status="verified",
+                evidence_data={"has_meta_pixel": False, "has_google_tag": False},
+                tested_url=tested_url,
+            )
+            if item:
+                created_items.append(item)
+
+        has_video_content = bool(screenshots_data.get("has_video_content", False))
+        if "has_video_content" in screenshots_data and not has_video_content:
+            item = self.create_evidence_item(
+                lead_id=lead_id,
+                audit_id=audit_id,
+                finding_title="No promo video or Reels content embedded",
+                description="No HTML video tags or YouTube/Vimeo/Instagram Reels embeds were detected on the page.",
+                evidence_type="content_scan",
+                severity="low",
+                verification_status="verified",
+                evidence_data={"has_video_content": False},
+                tested_url=tested_url,
+            )
+            if item:
+                created_items.append(item)
+
+        social_links = screenshots_data.get("social_links")
+        if social_links is not None and len(social_links) == 0:
+            item = self.create_evidence_item(
+                lead_id=lead_id,
+                audit_id=audit_id,
+                finding_title="No social media profiles linked on website",
+                description="No Instagram, Facebook, YouTube, or LinkedIn links were found on the business website.",
+                evidence_type="content_scan",
+                severity="medium",
+                verification_status="verified",
+                evidence_data={"social_links": []},
                 tested_url=tested_url,
             )
             if item:
@@ -1360,6 +1447,10 @@ class AuditService:
             "has_alt_texts": True,
             "missing_alt_count": 0,
             "has_contact_form": False,
+            "has_meta_pixel": False,
+            "has_google_tag": False,
+            "has_video_content": False,
+            "has_whatsapp_widget": False,
             "raw_hrefs": [],
             "body_text": "",
         }
@@ -1380,6 +1471,15 @@ class AuditService:
         # 4. Contact & Social media detection
         contact_info = self.detect_contact_info(body_text, raw_hrefs)
         social_links = self.extract_social_links(raw_hrefs)
+        screenshots["social_links"] = social_links
+        has_wa_widget = bool(screenshots.get("has_whatsapp_widget") or contact_info.get("has_whatsapp_link", False))
+        marketing_signals = {
+            "has_meta_pixel": bool(screenshots.get("has_meta_pixel", False)),
+            "has_google_tag": bool(screenshots.get("has_google_tag", False)),
+            "has_video_content": bool(screenshots.get("has_video_content", False)),
+            "has_whatsapp_widget": has_wa_widget,
+            "social_platforms": [s.get("platform") for s in social_links if isinstance(s, dict) and s.get("platform")],
+        }
 
         # 5. Check broken internal links
         link_audit = await self.check_broken_links(raw_hrefs, target_url, client=http_client)
@@ -1413,7 +1513,7 @@ class AuditService:
 
         if audit_id:
             try:
-                self._db.table("website_audits").update({
+                audit_update_payload: Dict[str, Any] = {
                     "dns_resolves": True,
                     "http_status_code": probe.get("http_status_code"),
                     "ssl_valid": probe.get("ssl_valid"),
@@ -1445,7 +1545,16 @@ class AuditService:
                     "status": status,
                     "error_message": probe.get("error_message"),
                     "completed_at": complete_iso,
-                }).eq("id", audit_id).execute()
+                }
+                if has_migration_003_columns(self._db)["audits_mkt"]:
+                    audit_update_payload.update({
+                        "has_meta_pixel": marketing_signals["has_meta_pixel"],
+                        "has_google_tag": marketing_signals["has_google_tag"],
+                        "has_video_content": marketing_signals["has_video_content"],
+                        "has_whatsapp_widget": marketing_signals["has_whatsapp_widget"],
+                        "marketing_signals": marketing_signals,
+                    })
+                self._db.table("website_audits").update(audit_update_payload).eq("id", audit_id).execute()
             except Exception as e:
                 logger.error(f"Failed to update audit {audit_id} with probe results: {e}")
 
@@ -1468,6 +1577,11 @@ class AuditService:
             "has_whatsapp_link": contact_info.get("has_whatsapp_link", False),
             "has_social_links": len(social_links) > 0,
             "social_links": social_links,
+            "has_meta_pixel": marketing_signals["has_meta_pixel"],
+            "has_google_tag": marketing_signals["has_google_tag"],
+            "has_video_content": marketing_signals["has_video_content"],
+            "has_whatsapp_widget": marketing_signals["has_whatsapp_widget"],
+            "marketing_signals": marketing_signals,
             "page_title": screenshots.get("page_title"),
             "meta_description": screenshots.get("meta_description"),
             "h1_headings": screenshots.get("h1_headings", []),

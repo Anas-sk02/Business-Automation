@@ -14,6 +14,25 @@ class CampaignStatus(str, Enum):
     COMPLETED = "completed"
 
 
+class ServiceCategory(str, Enum):
+    """Canonical service playbooks supported by SignalForge campaigns."""
+    WEBSITE_BUILD = "website_build"
+    PERFORMANCE_ADS = "performance_ads"
+    CREATIVE_DESIGN = "creative_design"
+    VIDEO_REELS = "video_reels"
+    SOCIAL_MEDIA = "social_media"
+    GMB_GROWTH = "gmb_growth"
+    AUTOMATION_CHATBOT = "automation_chatbot"
+    CUSTOM_OUTREACH = "custom_outreach"
+
+
+class OutreachTone(str, Enum):
+    """Outreach language and tone presets for Indian & global SMB outreach."""
+    CONVERSATIONAL_ENGLISH = "conversational_english"
+    FRIENDLY_HINGLISH = "friendly_hinglish"
+    HINDI = "hindi"
+
+
 class WhatsAppSettings(BaseModel):
     """WhatsApp campaign configuration matching database schema defaults."""
     auto_send_after_approval: bool = False
@@ -42,6 +61,9 @@ class CreateCampaignRequest(BaseModel):
     target_leads: int = Field(default=50, ge=1, le=500, description="Target lead count (1-500)")
     min_rating: float = Field(default=0.0, ge=0.0, le=5.0, description="Minimum Google rating filter")
     service_offered: str = Field(min_length=1, max_length=200, description="Service offered by user")
+    service_category: ServiceCategory = Field(default=ServiceCategory.WEBSITE_BUILD, description="Service playbook mode")
+    custom_pitch_goal: str = Field(default="", max_length=1000, description="Exact user offer or question to pitch")
+    outreach_tone: OutreachTone = Field(default=OutreachTone.CONVERSATIONAL_ENGLISH, description="Outreach language and tone")
     signals: List[str] = Field(default_factory=list, description="Opportunity signals to investigate")
     whatsapp_settings: WhatsAppSettings = Field(default_factory=WhatsAppSettings)
     whatsapp_only: bool = True
@@ -58,6 +80,9 @@ class UpdateCampaignRequest(BaseModel):
     target_leads: Optional[int] = Field(default=None, ge=1, le=500)
     min_rating: Optional[float] = Field(default=None, ge=0.0, le=5.0)
     service_offered: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    service_category: Optional[ServiceCategory] = None
+    custom_pitch_goal: Optional[str] = Field(default=None, max_length=1000)
+    outreach_tone: Optional[OutreachTone] = None
     signals: Optional[List[str]] = None
     whatsapp_settings: Optional[WhatsAppSettings] = None
     whatsapp_only: Optional[bool] = None
@@ -76,6 +101,9 @@ class CampaignResponse(BaseModel):
     target_leads: int = 50
     min_rating: float = 0.0
     service_offered: str
+    service_category: str = "website_build"
+    custom_pitch_goal: str = ""
+    outreach_tone: str = "conversational_english"
     signals: List[str] = Field(default_factory=list)
     whatsapp_settings: Dict[str, Any] = Field(default_factory=dict)
     whatsapp_only: bool = True
@@ -93,8 +121,17 @@ class CampaignResponse(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _derive_whatsapp_only(cls, data: Any) -> Any:
-        if isinstance(data, dict) and data.get("whatsapp_only") is None:
+        if isinstance(data, dict):
             wa_settings = data.get("whatsapp_settings") or {}
-            if isinstance(wa_settings, dict) and "whatsapp_only" in wa_settings:
-                data = {**data, "whatsapp_only": bool(wa_settings["whatsapp_only"])}
+            updates: Dict[str, Any] = {}
+            if data.get("whatsapp_only") is None and isinstance(wa_settings, dict) and "whatsapp_only" in wa_settings:
+                updates["whatsapp_only"] = bool(wa_settings["whatsapp_only"])
+            if not data.get("service_category") and isinstance(wa_settings, dict) and wa_settings.get("service_category"):
+                updates["service_category"] = wa_settings["service_category"]
+            if data.get("custom_pitch_goal") is None and isinstance(wa_settings, dict) and "custom_pitch_goal" in wa_settings:
+                updates["custom_pitch_goal"] = wa_settings["custom_pitch_goal"]
+            if not data.get("outreach_tone") and isinstance(wa_settings, dict) and wa_settings.get("outreach_tone"):
+                updates["outreach_tone"] = wa_settings["outreach_tone"]
+            if updates:
+                data = {**data, **updates}
         return data
