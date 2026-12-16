@@ -12,8 +12,10 @@ import type {
   DiscoveryStatus,
   CampaignAnalyticsResponse,
   TaskListResponse,
+  BatchDraftsResponse,
 } from "@/types";
 import { DiscoveryProgress } from "@/components/campaign/DiscoveryProgress";
+import { OutreachQueue } from "@/components/campaign/OutreachQueue";
 import { LeadTable } from "@/components/lead/LeadTable";
 import { getOutreachToneLabel, getServicePlaybook } from "@/lib/industry-templates";
 import { Button } from "@/components/ui/button";
@@ -42,6 +44,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  Sparkles,
 } from "lucide-react";
 
 function getStatusBadge(status: CampaignStatus) {
@@ -118,6 +121,8 @@ function CampaignDetailContent({
   const [confirmNameInput, setConfirmNameInput] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const [tableRefreshKey, setTableRefreshKey] = useState(0);
+  const [queueRefreshKey, setQueueRefreshKey] = useState(0);
+  const [activeWorkTab, setActiveWorkTab] = useState<"leads" | "queue">("leads");
   const [progressStats, setProgressStats] = useState({
     auditedCount: 0,
     scoredCount: 0,
@@ -267,6 +272,30 @@ function CampaignDetailContent({
       setTableRefreshKey((k) => k + 1);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to verify WhatsApp numbers.";
+      setActionError(msg);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleGenerateDrafts = async () => {
+    if (!campaign) return;
+    setActionLoading(true);
+    setActionError(null);
+    setBatchActionMessage(null);
+    try {
+      const res = await api.post<ResponseEnvelope<BatchDraftsResponse>>(
+        `/api/campaigns/${campaign.id}/generate-drafts`,
+        { limit: 25 }
+      );
+      setBatchActionMessage(
+        res?.data?.message || "Bulk outreach draft generation initiated."
+      );
+      setActiveWorkTab("queue");
+      setQueueRefreshKey((k) => k + 1);
+      loadProgressStats();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to generate bulk drafts.";
       setActionError(msg);
     } finally {
       setActionLoading(false);
@@ -538,6 +567,24 @@ function CampaignDetailContent({
               </Button>
             )}
 
+            {/* Generate Drafts Bulk Action */}
+            {campaign.total_leads_found > 0 && campaign.status !== "discovering" && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={actionLoading}
+                onClick={handleGenerateDrafts}
+                className="h-8 text-xs border-primary/30 text-primary hover:bg-secondary active:scale-[0.98] transition-all"
+              >
+                {actionLoading ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Generate drafts
+              </Button>
+            )}
+
             {campaign.status === "discovering" && (
               <Button
                 size="sm"
@@ -772,19 +819,60 @@ function CampaignDetailContent({
         onComplete={handleRetry}
       />
 
-      {/* Leads Table Section per UI-UX.md Section 6.5 */}
+      {/* Leads & Outreach Queue Tabs */}
       <section className="space-y-4">
-        <div className="flex justify-between items-center">
-          <h2 className="text-base font-semibold text-foreground">
-            Leads in this campaign
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+          <div className="flex items-center gap-2" role="tablist" aria-label="Campaign workspace views">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWorkTab === "leads"}
+              onClick={() => setActiveWorkTab("leads")}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                activeWorkTab === "leads"
+                  ? "bg-secondary text-foreground border-primary/40"
+                  : "bg-card text-muted-foreground border-border hover:text-foreground"
+              }`}
+            >
+              Leads ({campaign.total_leads_found})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWorkTab === "queue"}
+              onClick={() => setActiveWorkTab("queue")}
+              className={`px-3.5 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                activeWorkTab === "queue"
+                  ? "bg-secondary text-foreground border-primary/40"
+                  : "bg-card text-muted-foreground border-border hover:text-foreground"
+              }`}
+            >
+              Outreach queue
+              {progressStats.draftsGeneratedCount > 0
+                ? ` (${progressStats.draftsGeneratedCount})`
+                : ""}
+            </button>
+          </div>
+          <h2 className="text-sm font-medium text-muted-foreground">
+            {activeWorkTab === "leads"
+              ? "Leads in this campaign"
+              : "Review, approve & send with 20–45s anti-ban pacing"}
           </h2>
         </div>
 
-        <LeadTable
-          campaignId={campaign.id}
-          totalLeadsCount={campaign.total_leads_found}
-          refreshTrigger={tableRefreshKey}
-        />
+        {activeWorkTab === "leads" ? (
+          <LeadTable
+            campaignId={campaign.id}
+            totalLeadsCount={campaign.total_leads_found}
+            refreshTrigger={tableRefreshKey}
+          />
+        ) : (
+          <OutreachQueue
+            campaignId={campaign.id}
+            refreshTrigger={queueRefreshKey}
+            onQueueMutated={loadProgressStats}
+          />
+        )}
       </section>
 
       {/* Delete Campaign Confirmation Dialog per UI-UX.md Section 5.9 */}

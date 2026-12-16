@@ -17,9 +17,23 @@ from backend.models.discovery import (
 from backend.models.audit import BatchAuditResponse
 from backend.models.analysis import BatchAnalysisRequest, BatchAnalysisResponse
 from backend.models.common import ResponseEnvelope, PaginatedEnvelope
+from backend.models.whatsapp import (
+    BatchApproveDraftsRequest,
+    BatchApproveDraftsResponse,
+    BatchDraftsRequest,
+    BatchDraftsResponse,
+    OutreachQueueResponse,
+    SendApprovedBatchRequest,
+    SendApprovedBatchResponse,
+)
 from backend.services.discovery import DiscoveryService, get_user_semaphore
 from backend.services.audit import AuditService
 from backend.services.ai_analysis import AIAnalysisService
+from backend.services.outreach_queue import (
+    OutreachQueueService,
+    QueueConflictError,
+    QueuePreconditionError,
+)
 from backend.services.whatsapp import WhatsAppService
 
 logger = logging.getLogger("signalforge.campaigns")
@@ -627,6 +641,186 @@ async def verify_campaign_whatsapp_numbers(
             status_code=500,
             detail="Failed to verify campaign WhatsApp numbers",
         ) from exc
+
+
+@router.post(
+    "/{id}/generate-drafts",
+    response_model=ResponseEnvelope[BatchDraftsResponse],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def generate_campaign_drafts(
+    background_tasks: BackgroundTasks,
+    request: Optional[BatchDraftsRequest] = None,
+    campaign: Dict[str, Any] = Depends(get_owned_campaign),
+    user: Dict[str, Any] = Depends(get_current_user),
+) -> ResponseEnvelope[BatchDraftsResponse]:
+    """Queue bulk AI draft generation for eligible WhatsApp-reachable leads in an owned campaign."""
+    req = request or BatchDraftsRequest()
+    campaign_id = campaign["id"]
+    user_id = user["id"]
+    queue_service = OutreachQueueService(db_client=supabase)
+
+    try:
+        selection = queue_service.select_draft_candidates(campaign, req)
+    except QueuePreconditionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error(f"Error selecting draft candidates for {campaign_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to prepare bulk draft generation") from exc
+
+    selected_ids = selection["selected_lead_ids"]
+    if not selected_ids:
+        return ResponseEnvelope(
+            data=BatchDraftsResponse(
+                campaign_id=campaign_id,
+                total_eligible_leads=0,
+                drafts_enqueued=0,
+                skipped_existing=selection["skipped_existing"],
+                skipped_unreachable=selection["skipped_unreachable"],
+                status="completed",
+                message="No new eligible leads need outreach drafts",
+            ),
+            message="No new eligible leads found",
+        )
+
+    background_tasks.add_task(
+        queue_service.run_batch_draft_generation,
+        campaign_id,
+        user_id,
+        selected_ids,
+        req.custom_instructions,
+    )
+
+    return ResponseEnvelope(
+        data=BatchDraftsResponse(
+            campaign_id=campaign_id,
+            total_eligible_leads=selection["total_eligible_leads"],
+            drafts_enqueued=len(selected_ids),
+            skipped_existing=selection["skipped_existing"],
+            skipped_unreachable=selection["skipped_unreachable"],
+            status="accepted",
+            message=f"Generating personalized drafts for {len(selected_ids)} lead(s) in background",
+        ),
+        message="Bulk draft generation initiated",
+    )
+
+
+@router.get(
+    "/{id}/outreach-queue",
+    response_model=ResponseEnvelope[OutreachQueueResponse],
+)
+async def get_campaign_outreach_queue(
+    campaign: Dict[str, Any] = Depends(get_owned_campaign),
+    user: Dict[str, Any] = Depends(get_current_user),
+) -> ResponseEnvelope[OutreachQueueResponse]:
+    """Retrieve pre-send drafts, approvals, sent items, and live staggered send progress."""
+    queue_service = OutreachQueueService(db_client=supabase)
+    try:
+        queue_data = await queue_service.get_outreach_queue(campaign["id"], user["id"])
+        return ResponseEnvelope(
+            data=queue_data,
+            message="Outreach queue retrieved successfully",
+        )
+    except QueuePreconditionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error(f"Error retrieving outreach queue for {campaign['id']}: {exc}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to retrieve outreach queue") from exc
+
+
+@router.post(
+    "/{id}/outreach-queue/approve",
+    response_model=ResponseEnvelope[BatchApproveDraftsResponse],
+)
+async def approve_campaign_queue_drafts(
+    request: BatchApproveDraftsRequest,
+    campaign: Dict[str, Any] = Depends(get_owned_campaign),
+    user: Dict[str, Any] = Depends(get_current_user),
+) -> ResponseEnvelope[BatchApproveDraftsResponse]:
+    """Explicitly approve selected pre-send drafts for a campaign."""
+    queue_service = OutreachQueueService(db_client=supabase)
+    try:
+        res = queue_service.approve_messages(campaign["id"], user["id"], request)
+        return ResponseEnvelope(
+            data=res,
+            message=res.message,
+        )
+    except QueuePreconditionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error(f"Error approving queue drafts for {campaign['id']}: {exc}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to approve selected drafts") from exc
+
+
+@router.post(
+    "/{id}/send-approved",
+    response_model=ResponseEnvelope[SendApprovedBatchResponse],
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def send_approved_campaign_messages(
+    background_tasks: BackgroundTasks,
+    request: Optional[SendApprovedBatchRequest] = None,
+    campaign: Dict[str, Any] = Depends(get_owned_campaign),
+    user: Dict[str, Any] = Depends(get_current_user),
+) -> ResponseEnvelope[SendApprovedBatchResponse]:
+    """Start anti-ban staggered background dispatch (20-45s delay) for approved campaign messages."""
+    req = request or SendApprovedBatchRequest()
+    campaign_id = campaign["id"]
+    user_id = user["id"]
+    queue_service = OutreachQueueService(db_client=supabase)
+
+    try:
+        prep = await queue_service.prepare_staggered_send(campaign_id, user_id, req)
+    except QueueConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except QueuePreconditionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.error(f"Error preparing staggered send for {campaign_id}: {exc}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to prepare staggered outreach send") from exc
+
+    approved_ids = prep["approved_message_ids"]
+    if not approved_ids:
+        return ResponseEnvelope(
+            data=SendApprovedBatchResponse(
+                campaign_id=campaign_id,
+                queued_count=0,
+                daily_remaining=prep["daily_remaining"],
+                quiet_hours_active=prep["quiet_hours_active"],
+                min_delay_seconds=prep["min_delay_seconds"],
+                max_delay_seconds=prep["max_delay_seconds"],
+                status="completed",
+                message="No approved messages ready for dispatch",
+            ),
+            message="No approved messages ready to send",
+        )
+
+    background_tasks.add_task(
+        queue_service.run_staggered_dispatch,
+        campaign_id,
+        user_id,
+        approved_ids,
+        req.ignore_quiet_hours,
+        prep["min_delay_seconds"],
+        prep["max_delay_seconds"],
+    )
+
+    return ResponseEnvelope(
+        data=SendApprovedBatchResponse(
+            campaign_id=campaign_id,
+            queued_count=len(approved_ids),
+            daily_remaining=prep["daily_remaining"],
+            quiet_hours_active=prep["quiet_hours_active"],
+            min_delay_seconds=prep["min_delay_seconds"],
+            max_delay_seconds=prep["max_delay_seconds"],
+            status="accepted",
+            message=(
+                f"Queued {len(approved_ids)} approved message(s) for staggered dispatch "
+                f"({prep['min_delay_seconds']}-{prep['max_delay_seconds']}s gap)"
+            ),
+        ),
+        message="Staggered outreach dispatch started",
+    )
 
 
 

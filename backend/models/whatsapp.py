@@ -206,5 +206,129 @@ class WhatsAppSessionQRResponse(BaseModel):
     single_session_mode: bool = False
 
 
+class BatchDraftsRequest(BaseModel):
+    """Request payload for bulk generating outreach drafts on a campaign."""
+
+    limit: int = Field(default=25, ge=1, le=100)
+    lead_ids: Optional[List[str]] = None
+    custom_instructions: Optional[str] = Field(default=None, max_length=1000)
+    only_qualified: bool = True
+
+
+class BatchDraftsResponse(BaseModel):
+    """202 response returned when bulk draft generation is accepted or nothing eligible."""
+
+    campaign_id: str
+    total_eligible_leads: int
+    drafts_enqueued: int
+    skipped_existing: int = 0
+    skipped_unreachable: int = 0
+    status: str
+    message: str
+
+
+class BatchApproveDraftsRequest(BaseModel):
+    """Explicit human approval for selected pre-send messages in a campaign queue."""
+
+    message_ids: List[str] = Field(..., min_length=1, max_length=100)
+
+
+class BatchApproveDraftsResponse(BaseModel):
+    """Result of explicit batch approval on outreach queue messages."""
+
+    campaign_id: str
+    approved_count: int
+    skipped_count: int = 0
+    approved_message_ids: List[str] = Field(default_factory=list)
+    message: str
+
+
+class SendApprovedBatchRequest(BaseModel):
+    """Request payload to start anti-ban staggered dispatch for approved messages."""
+
+    message_ids: Optional[List[str]] = Field(
+        default=None,
+        description="Optional subset of approved message IDs to dispatch. If omitted, sends all approved attempt-0 messages.",
+    )
+    ignore_quiet_hours: bool = Field(
+        default=False,
+        description="Override quiet hours safeguard when explicitly requested.",
+    )
+    min_delay_seconds: Optional[int] = Field(default=None, ge=0, le=120)
+    max_delay_seconds: Optional[int] = Field(default=None, ge=0, le=180)
+
+
+class SendApprovedBatchResponse(BaseModel):
+    """202 response returned when staggered batch dispatch starts."""
+
+    campaign_id: str
+    queued_count: int
+    daily_remaining: int
+    quiet_hours_active: bool = False
+    min_delay_seconds: int = 20
+    max_delay_seconds: int = 45
+    status: str
+    message: str
+
+
+class OutreachQueueItem(BaseModel):
+    """Single campaign outreach message joined with lead reachability and scoring details."""
+
+    message_id: str
+    lead_id: str
+    business_name: str
+    category: Optional[str] = None
+    phone: Optional[str] = None
+    phone_type: str = "unknown"
+    whatsapp_status: str = "unknown"
+    fit_score: Optional[int] = None
+    pipeline_stage: str = "discovered"
+    pitch_angle: Optional[str] = None
+    message_body: str
+    status: MessageStatus
+    error_message: Optional[str] = None
+    followup_attempt: int = 0
+    created_at: Optional[datetime] = None
+    sent_at: Optional[datetime] = None
+
+
+class OutreachQueueDispatchState(BaseModel):
+    """Live progress snapshot of staggered campaign dispatch."""
+
+    running: bool = False
+    total_queued: int = 0
+    processed_count: int = 0
+    sent_count: int = 0
+    failed_count: int = 0
+    skipped_count: int = 0
+    current_lead_name: Optional[str] = None
+    next_send_at: Optional[str] = None
+    stop_reason: Optional[str] = None
+    daily_sent_count: int = 0
+    daily_send_limit: int = 50
+    quiet_hours_active: bool = False
+
+
+class OutreachQueueDraftJobState(BaseModel):
+    """Live progress snapshot of bulk draft generation."""
+
+    running: bool = False
+    total_requested: int = 0
+    generated_count: int = 0
+    failed_count: int = 0
+    last_error: Optional[str] = None
+
+
+class OutreachQueueResponse(BaseModel):
+    """Full campaign outreach queue view for reviewing, approving, and sending drafts."""
+
+    campaign_id: str
+    items: List[OutreachQueueItem] = Field(default_factory=list)
+    summary: Dict[str, int] = Field(default_factory=dict)
+    eligible_for_drafts_count: int = 0
+    dispatch_state: OutreachQueueDispatchState
+    draft_job_state: OutreachQueueDraftJobState
+
+
 
 

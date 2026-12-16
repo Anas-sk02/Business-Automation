@@ -626,4 +626,193 @@ test.describe("Phase 7 Regression Suite", () => {
     await expect(page.locator("main")).toContainText("Friendly Hinglish");
     await expect(page.locator("main")).toContainText("Ask if they want 8 festival poster banners monthly");
   });
+
+  test("[P3-QUEUE] Outreach queue bulk draft generation, inline edit/approve, and staggered send UI", async ({ page }) => {
+    await signInAsTestUser(page);
+    const campaignId = "ef57849d-89af-4cd5-be12-dc0935f42652";
+
+    let queueItems = [];
+    let dispatchState = {
+      running: false,
+      total_queued: 0,
+      processed_count: 0,
+      sent_count: 0,
+      failed_count: 0,
+      skipped_count: 0,
+      current_lead_name: null,
+      next_send_at: null,
+      stop_reason: null,
+      daily_sent_count: 2,
+      daily_send_limit: 50,
+      quiet_hours_active: false,
+    };
+
+    const buildSummary = () => ({
+      draft: queueItems.filter((i) => i.status === "draft").length,
+      pending_approval: queueItems.filter((i) => i.status === "pending_approval").length,
+      approved: queueItems.filter((i) => i.status === "approved").length,
+      queued: queueItems.filter((i) => i.status === "queued").length,
+      sent: queueItems.filter((i) => i.status === "sent").length,
+      failed: queueItems.filter((i) => i.status === "failed").length,
+    });
+
+    await page.route(`**/api/campaigns/${campaignId}/outreach-queue`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            campaign_id: campaignId,
+            items: queueItems,
+            summary: buildSummary(),
+            eligible_for_drafts_count: queueItems.length === 0 ? 2 : 0,
+            dispatch_state: dispatchState,
+            draft_job_state: {
+              running: false,
+              total_requested: queueItems.length,
+              generated_count: queueItems.length,
+              failed_count: 0,
+            },
+          },
+          message: "OK",
+        }),
+      });
+    });
+
+    await page.route(`**/api/campaigns/${campaignId}/generate-drafts`, async (route) => {
+      queueItems = [
+        {
+          message_id: "qmsg-1",
+          lead_id: "qlead-1",
+          business_name: "Arogya Dental Care",
+          phone: "+919876543210",
+          phone_type: "mobile",
+          whatsapp_status: "verified",
+          fit_score: 86,
+          pipeline_stage: "qualified",
+          pitch_angle: "Festival banner + Meta ads package",
+          message_body: "Namaste Arogya team!\n\nReply STOP to opt out",
+          status: "draft",
+          followup_attempt: 0,
+        },
+        {
+          message_id: "qmsg-2",
+          lead_id: "qlead-2",
+          business_name: "Nectar Salon Studio",
+          phone: "+919822011223",
+          phone_type: "mobile",
+          whatsapp_status: "verified",
+          fit_score: 79,
+          pipeline_stage: "qualified",
+          pitch_angle: "Promo Reels monthly pack",
+          message_body: "Hi Nectar team!\n\nReply STOP to opt out",
+          status: "draft",
+          followup_attempt: 0,
+        },
+      ];
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            campaign_id: campaignId,
+            total_eligible_leads: 2,
+            drafts_enqueued: 2,
+            skipped_existing: 0,
+            skipped_unreachable: 0,
+            status: "accepted",
+            message: "Generating personalized drafts for 2 lead(s) in background",
+          },
+          message: "Accepted",
+        }),
+      });
+    });
+
+    await page.route("**/api/leads/qlead-1/whatsapp/draft", async (route) => {
+      const body = route.request().postDataJSON();
+      queueItems = queueItems.map((it) =>
+        it.lead_id === "qlead-1"
+          ? { ...it, message_body: body.message_body, status: body.status || it.status }
+          : it
+      );
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { status: "approved" }, message: "Updated" }),
+      });
+    });
+
+    await page.route(`**/api/campaigns/${campaignId}/outreach-queue/approve`, async (route) => {
+      const body = route.request().postDataJSON();
+      const ids = body.message_ids || [];
+      queueItems = queueItems.map((it) =>
+        ids.includes(it.message_id) ? { ...it, status: "approved" } : it
+      );
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            campaign_id: campaignId,
+            approved_count: ids.length,
+            skipped_count: 0,
+            approved_message_ids: ids,
+            message: `Approved ${ids.length} draft(s) for outreach dispatch`,
+          },
+          message: "OK",
+        }),
+      });
+    });
+
+    await page.route(`**/api/campaigns/${campaignId}/send-approved`, async (route) => {
+      dispatchState = {
+        ...dispatchState,
+        running: true,
+        total_queued: 2,
+        processed_count: 1,
+        sent_count: 1,
+        current_lead_name: "Nectar Salon Studio",
+      };
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            campaign_id: campaignId,
+            queued_count: 2,
+            daily_remaining: 48,
+            quiet_hours_active: false,
+            min_delay_seconds: 20,
+            max_delay_seconds: 45,
+            status: "accepted",
+            message: "Queued 2 approved message(s) for staggered dispatch (20-45s gap)",
+          },
+          message: "Accepted",
+        }),
+      });
+    });
+
+    await page.goto(`/campaigns/${campaignId}`, { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: /Outreach queue/i }).click();
+    await expect(page.getByText("No outreach drafts in queue yet")).toBeVisible();
+
+    await page.locator("main").getByRole("button", { name: /Generate drafts/i }).first().click();
+    await expect(page.getByText("Arogya Dental Care")).toBeVisible();
+    await expect(page.getByText("Nectar Salon Studio")).toBeVisible();
+
+    // Edit & Save + Approve item 1
+    await page.getByRole("button", { name: "Edit" }).first().click();
+    await page.locator("textarea").first().fill("Namaste Arogya Clinic! Custom banners?\n\nReply STOP to opt out");
+    await page.getByRole("button", { name: "Save & approve" }).click();
+    await expect(page.getByText("Namaste Arogya Clinic! Custom banners?")).toBeVisible();
+
+    // Approve item 2
+    await page.getByRole("button", { name: /^Approve$/ }).first().click();
+    await expect(page.getByRole("button", { name: /Send approved \(2\)/i })).toBeEnabled();
+
+    // Start staggered dispatch
+    await page.getByRole("button", { name: /Send approved \(2\)/i }).click();
+    await expect(page.getByText(/Anti-ban staggered send active/i)).toBeVisible();
+    await expect(page.getByText(/20–45s safe gap between sends/i)).toBeVisible();
+  });
 });

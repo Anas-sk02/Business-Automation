@@ -778,6 +778,87 @@ export interface WhatsAppSessionQRResponse {
   single_session_mode?: boolean;
 }
 
+// Phase 3: Bulk Outreach Queue & Staggered Dispatch Types
+export interface OutreachQueueItem {
+  message_id: string;
+  lead_id: string;
+  business_name: string;
+  category?: string | null;
+  phone?: string | null;
+  phone_type: "mobile" | "fixed_line" | "toll_free" | "unknown" | string;
+  whatsapp_status: "verified" | "not_registered" | "landline" | "unknown" | string;
+  fit_score?: number | null;
+  pipeline_stage: string;
+  pitch_angle?: string | null;
+  message_body: string;
+  status: MessageStatus;
+  error_message?: string | null;
+  followup_attempt: number;
+  created_at?: string | null;
+  sent_at?: string | null;
+}
+
+export interface OutreachQueueDispatchState {
+  running: boolean;
+  total_queued: number;
+  processed_count: number;
+  sent_count: number;
+  failed_count: number;
+  skipped_count: number;
+  current_lead_name?: string | null;
+  next_send_at?: string | null;
+  stop_reason?: string | null;
+  daily_sent_count: number;
+  daily_send_limit: number;
+  quiet_hours_active: boolean;
+}
+
+export interface OutreachQueueDraftJobState {
+  running: boolean;
+  total_requested: number;
+  generated_count: number;
+  failed_count: number;
+  last_error?: string | null;
+}
+
+export interface OutreachQueueData {
+  campaign_id: string;
+  items: OutreachQueueItem[];
+  summary: Record<string, number>;
+  eligible_for_drafts_count: number;
+  dispatch_state: OutreachQueueDispatchState;
+  draft_job_state: OutreachQueueDraftJobState;
+}
+
+export interface BatchDraftsResponse {
+  campaign_id: string;
+  total_eligible_leads: number;
+  drafts_enqueued: number;
+  skipped_existing: number;
+  skipped_unreachable: number;
+  status: string;
+  message: string;
+}
+
+export interface BatchApproveResponse {
+  campaign_id: string;
+  approved_count: number;
+  skipped_count: number;
+  approved_message_ids: string[];
+  message: string;
+}
+
+export interface SendApprovedBatchResponse {
+  campaign_id: string;
+  queued_count: number;
+  daily_remaining: number;
+  quiet_hours_active: boolean;
+  min_delay_seconds: number;
+  max_delay_seconds: number;
+  status: string;
+  message: string;
+}
+
 
 
 
