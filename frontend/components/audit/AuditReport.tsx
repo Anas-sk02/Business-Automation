@@ -243,6 +243,41 @@ export function AuditReport({
             </span>
           </div>
         )}
+
+        {/* Marketing & Conversion Signals */}
+        <div className="pt-2 border-t border-border/50 space-y-2">
+          <span className="text-[11px] font-medium text-muted-foreground block">
+            Marketing &amp; conversion signals
+          </span>
+          <div className="flex flex-wrap gap-2 text-xs">
+            {[
+              { label: "Meta Pixel", present: Boolean(audit.has_meta_pixel) },
+              { label: "Google Tag / Ads", present: Boolean(audit.has_google_tag) },
+              { label: "Promo Video / Reels", present: Boolean(audit.has_video_content) },
+              {
+                label: "WhatsApp CTA",
+                present: Boolean(audit.has_whatsapp_link || audit.has_whatsapp_widget),
+              },
+              { label: "Social Links", present: Boolean(audit.has_social_links) },
+            ].map((sig) => (
+              <span
+                key={sig.label}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+                  sig.present
+                    ? "bg-good-soft text-good border-good/30"
+                    : "bg-muted/40 text-muted-foreground border-border"
+                }`}
+              >
+                {sig.present ? (
+                  <CheckCircle2 className="size-3 shrink-0" />
+                ) : (
+                  <XCircle className="size-3 shrink-0" />
+                )}
+                {sig.label}: {sig.present ? "Detected" : "Missing"}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Lighthouse Scores */}

@@ -281,8 +281,13 @@ export interface WebsiteAudit {
   has_phone_on_site?: boolean;
   has_email_on_site?: boolean;
   has_whatsapp_link?: boolean;
+  has_whatsapp_widget?: boolean;
+  has_meta_pixel?: boolean;
+  has_google_tag?: boolean;
+  has_video_content?: boolean;
   has_social_links?: boolean;
   social_links?: Array<Record<string, unknown>>;
+  marketing_signals?: Record<string, unknown>;
   page_title?: string | null;
   meta_description?: string | null;
   h1_headings?: string[];

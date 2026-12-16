@@ -528,6 +528,14 @@ class OutreachQueueService:
                 status_code=400,
             )
 
+        if getattr(self._whatsapp_service, "provider", "waha") == "waha":
+            session_info = await self._whatsapp_service.get_session_status(user_id)
+            if not session_info.get("connected"):
+                raise QueuePreconditionError(
+                    "WhatsApp is offline. Connect your phone in Settings -> WhatsApp Connection before sending.",
+                    status_code=400,
+                )
+
         qh_start, qh_end = _extract_campaign_quiet_hours(campaign)
         quiet_active = self._whatsapp_service.is_quiet_hours(
             start_time_str=qh_start,

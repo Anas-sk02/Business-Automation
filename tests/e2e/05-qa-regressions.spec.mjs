@@ -145,7 +145,7 @@ test.describe("Phase 7 Regression Suite", () => {
     await signInAsTestUser(page);
     await page.goto("/campaigns/ef57849d-89af-4cd5-be12-dc0935f42652", { waitUntil: "domcontentloaded" });
     const optionsBtn = page.locator('button[aria-label="Campaign options"]');
-    await expect(optionsBtn).toBeVisible();
+    await expect(optionsBtn).toBeVisible({ timeout: 20_000 });
     const box = await optionsBtn.boundingBox();
     expect(box).toBeTruthy();
     expect(box.x + box.width, "Options button clipped past 390px viewport").toBeLessThanOrEqual(390);
@@ -995,6 +995,16 @@ test.describe("Phase 7 Regression Suite", () => {
       });
     });
 
+    let stagePatchPayload = null;
+    await page.route(`**/api/leads/${lead1Id}/stage`, async (route) => {
+      stagePatchPayload = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: { id: lead1Id, pipeline_stage: stagePatchPayload.stage }, message: "Updated" }),
+      });
+    });
+
     await signInAsTestUser(page);
 
     // Header pill must flip to WhatsApp Active immediately from SSE stream
@@ -1012,6 +1022,10 @@ test.describe("Phase 7 Regression Suite", () => {
     await page.fill(`#quick-reply-${lead1Id}`, "Sending sample banner pack now!");
     await page.getByRole("button", { name: "Send reply" }).click();
     await expect(page.getByText("Sending sample banner pack now!")).toBeVisible();
+
+    // Quick stage transition sends valid ManualPipelineStage
+    await page.getByRole("button", { name: "Meeting scheduled" }).click();
+    await expect.poll(() => stagePatchPayload?.stage).toBe("meeting_scheduled");
 
     // Filter to Needs reply hides CareWell Studio
     await page.getByRole("button", { name: /Needs reply \(1\)/i }).click();

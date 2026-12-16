@@ -14,6 +14,7 @@ import type {
   CampaignAnalyticsResponse,
   TaskListResponse,
   BatchDraftsResponse,
+  OutreachQueueData,
 } from "@/types";
 import { DiscoveryProgress } from "@/components/campaign/DiscoveryProgress";
 import { OutreachQueue } from "@/components/campaign/OutreachQueue";
@@ -132,9 +133,10 @@ function CampaignDetailContent({
   });
 
   const loadProgressStats = useCallback(async () => {
-    const [analyticsRes, tasksRes] = await Promise.allSettled([
+    const [analyticsRes, tasksRes, queueRes] = await Promise.allSettled([
       api.get<ResponseEnvelope<CampaignAnalyticsResponse>>(`/api/analytics/campaign/${campaignId}`),
       api.get<ResponseEnvelope<TaskListResponse>>("/api/tasks"),
+      api.get<ResponseEnvelope<OutreachQueueData>>(`/api/campaigns/${campaignId}/outreach-queue`),
     ]);
 
     const analyticsKpis =
@@ -144,7 +146,7 @@ function CampaignDetailContent({
     const qualifiedMin = analyticsKpis?.total_qualified ?? 0;
     const scoredCount = Math.max(analyticsKpis?.total_scored ?? 0, qualifiedMin);
 
-    const pendingApprovalCount =
+    const taskPendingCount =
       tasksRes.status === "fulfilled"
         ? (tasksRes.value.data?.tasks || []).filter(
             (t) =>
@@ -154,11 +156,23 @@ function CampaignDetailContent({
           ).length
         : 0;
 
+    const queueSummary =
+      queueRes.status === "fulfilled" ? queueRes.value.data?.summary : undefined;
+    const queuePreSendCount = queueSummary
+      ? (queueSummary.draft ?? 0) +
+        (queueSummary.pending_approval ?? 0) +
+        (queueSummary.approved ?? 0) +
+        (queueSummary.queued ?? 0)
+      : 0;
+    const queueTotalDrafts = queueSummary
+      ? queuePreSendCount + (queueSummary.sent ?? 0)
+      : sentCount + taskPendingCount;
+
     setProgressStats({
       auditedCount,
       scoredCount,
-      draftsGeneratedCount: sentCount + pendingApprovalCount,
-      pendingApprovalCount,
+      draftsGeneratedCount: Math.max(queueTotalDrafts, sentCount + taskPendingCount),
+      pendingApprovalCount: Math.max(queuePreSendCount, taskPendingCount),
     });
   }, [campaignId]);
 

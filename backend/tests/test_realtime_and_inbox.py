@@ -260,14 +260,20 @@ def test_direct_reply_endpoint():
 
     with (
         patch("backend.routers.whatsapp.get_supabase_client", return_value=fake_db),
-        patch("backend.services.whatsapp.WhatsAppService._send_waha", new=AsyncMock(return_value="wa_msg_99")),
+        patch(
+            "backend.services.whatsapp.WhatsAppService._send_waha",
+            new=AsyncMock(side_effect=["wa_msg_99", "wa_msg_100"]),
+        ),
         patch("backend.services.whatsapp.publish_user_event") as mock_pub,
     ):
-        res = client.post("/api/leads/l1/whatsapp/reply", json={"message_body": "Sharing samples right now!"})
+        res1 = client.post("/api/leads/l1/whatsapp/reply", json={"message_body": "Sharing samples right now!"})
+        res2 = client.post("/api/leads/l1/whatsapp/reply", json={"message_body": "Also sent the pricing PDF."})
 
-    app.dependency_overrides.clear()
-
-    assert res.status_code == 200
-    assert res.json()["data"]["wa_message_id"] == "wa_msg_99"
-    mock_pub.assert_called_once()
+    assert res1.status_code == 200
+    assert res1.json()["data"]["wa_message_id"] == "wa_msg_99"
+    assert res1.json()["data"]["message"]["followup_attempt"] == 100
+    assert res2.status_code == 200
+    assert res2.json()["data"]["wa_message_id"] == "wa_msg_100"
+    assert res2.json()["data"]["message"]["followup_attempt"] == 101
+    assert mock_pub.call_count == 2
     assert mock_pub.call_args[0][1] == "whatsapp.message"

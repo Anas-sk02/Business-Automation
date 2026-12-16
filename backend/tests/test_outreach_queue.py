@@ -267,6 +267,8 @@ async def test_staggered_dispatch_delays_and_stops_when_campaign_paused():
         }
     )
     wa_mock = MagicMock()
+    wa_mock.provider = "waha"
+    wa_mock.get_session_status = AsyncMock(return_value={"connected": True})
     wa_mock.is_quiet_hours.return_value = False
     wa_mock.get_daily_send_count = AsyncMock(return_value=5)
 
@@ -316,12 +318,24 @@ async def test_prepare_staggered_send_blocks_quiet_hours_and_conflicts():
 
     _DISPATCH_JOBS.pop(CAMPAIGN_ID, None)
     wa_mock = MagicMock()
+    wa_mock.provider = "waha"
+    wa_mock.get_session_status = AsyncMock(return_value={"connected": True})
     wa_mock.is_quiet_hours.return_value = True
     service_qh = OutreachQueueService(db_client=db, whatsapp_service=wa_mock)
 
     with pytest.raises(QueuePreconditionError) as exc_info:
         await service_qh.prepare_staggered_send(CAMPAIGN_ID, USER_ID, SendApprovedBatchRequest())
     assert exc_info.value.status_code == 422
+
+    wa_offline = MagicMock()
+    wa_offline.provider = "waha"
+    wa_offline.get_session_status = AsyncMock(return_value={"connected": False})
+    service_offline = OutreachQueueService(db_client=db, whatsapp_service=wa_offline)
+
+    with pytest.raises(QueuePreconditionError) as exc_offline:
+        await service_offline.prepare_staggered_send(CAMPAIGN_ID, USER_ID, SendApprovedBatchRequest())
+    assert exc_offline.value.status_code == 400
+    assert "offline" in str(exc_offline.value).lower()
 
 
 def test_outreach_queue_endpoints_integration():

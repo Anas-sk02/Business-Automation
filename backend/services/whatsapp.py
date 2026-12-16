@@ -1139,6 +1139,22 @@ class WhatsAppService:
         else:
             raise WhatsAppDeliveryError(f"Unsupported WhatsApp provider: {self.provider}")
 
+        existing_attempts_res = (
+            self._db.table("whatsapp_messages")
+            .select("followup_attempt, status")
+            .eq("lead_id", lead_id)
+            .eq("direction", MessageDirection.OUTBOUND.value)
+            .execute()
+        )
+        max_attempt = 99
+        for row in existing_attempts_res.data or []:
+            if row.get("status") not in (MessageStatus.FAILED.value, MessageStatus.CANCELLED.value):
+                try:
+                    max_attempt = max(max_attempt, int(row.get("followup_attempt") or 0))
+                except (TypeError, ValueError):
+                    pass
+        next_attempt = max_attempt + 1
+
         now_dt = datetime.now(timezone.utc)
         now_iso = now_dt.isoformat()
         insert_payload = {
@@ -1150,7 +1166,7 @@ class WhatsAppService:
             "message_type": "text",
             "status": MessageStatus.SENT.value,
             "wa_message_id": wa_msg_id,
-            "followup_attempt": 99,
+            "followup_attempt": next_attempt,
             "is_followup": True,
             "conversation_cost": cost_inr,
             "created_at": now_iso,

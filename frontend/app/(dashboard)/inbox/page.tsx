@@ -50,6 +50,7 @@ export default function InboxPage() {
   });
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -84,11 +85,18 @@ export default function InboxPage() {
   }, []);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  useEffect(() => {
     let ignore = false;
     api
       .get<ResponseEnvelope<WhatsAppInboxData>>("/api/whatsapp/inbox", {
         filter,
-        search: searchQuery.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
       })
       .then((res) => {
         if (!ignore && res?.data) {
@@ -118,7 +126,7 @@ export default function InboxPage() {
     return () => {
       ignore = true;
     };
-  }, [filter, searchQuery]);
+  }, [filter, debouncedSearch]);
 
   // Live SSE updates: refresh conversation list when inbound/outbound messages or acks arrive
   useRealtimeEvent((event) => {
@@ -126,7 +134,7 @@ export default function InboxPage() {
       event.type === "whatsapp.message" ||
       event.type === "whatsapp.ack"
     ) {
-      loadInbox(filter, searchQuery);
+      loadInbox(filter, debouncedSearch);
     }
   });
 
@@ -136,14 +144,16 @@ export default function InboxPage() {
     [inboxData.conversations, selectedLeadId]
   );
 
-  const handleQuickStageUpdate = async (newStage: "interested" | "won" | "not_interested") => {
+  const handleQuickStageUpdate = async (
+    newStage: "meeting_scheduled" | "won" | "not_interested"
+  ) => {
     if (!selectedConversation) return;
     setUpdatingStage(true);
     try {
       await api.put(`/api/leads/${selectedConversation.lead_id}/stage`, {
         stage: newStage,
       });
-      await loadInbox(filter, searchQuery);
+      await loadInbox(filter, debouncedSearch);
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error ? err.message : "Failed to update lead stage."
@@ -344,10 +354,10 @@ export default function InboxPage() {
                       size="sm"
                       variant="outline"
                       disabled={updatingStage}
-                      onClick={() => handleQuickStageUpdate("interested")}
+                      onClick={() => handleQuickStageUpdate("meeting_scheduled")}
                       className="h-8 text-xs border-good/40 text-good hover:bg-good-soft"
                     >
-                      Mark Interested
+                      Meeting scheduled
                     </Button>
                     <Button
                       size="sm"
