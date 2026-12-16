@@ -26,6 +26,7 @@ from backend.models.whatsapp import (
 from backend.prompts.reply_classification import build_reply_classification_prompt
 from backend.services.ai_client import AIClient, AIClientError
 from backend.services.discovery import DiscoveryService
+from backend.services.events import publish_user_event
 from backend.routers.notifications import create_notification
 
 logger = logging.getLogger("signalforge.webhook_processor")
@@ -113,6 +114,25 @@ class WebhookProcessorService:
             .execute()
         )
         found = bool(res.data and len(res.data) > 0)
+        if found:
+            msg_row = res.data[0]
+            cid = msg_row.get("campaign_id")
+            if cid:
+                try:
+                    c_res = self._db.table("campaigns").select("user_id").eq("id", cid).execute()
+                    uid = c_res.data[0].get("user_id") if c_res.data else None
+                    publish_user_event(
+                        uid,
+                        "whatsapp.ack",
+                        {
+                            "lead_id": msg_row.get("lead_id"),
+                            "campaign_id": cid,
+                            "wa_message_id": wa_message_id,
+                            "status": new_status.value,
+                        },
+                    )
+                except Exception:
+                    pass
 
         return WebhookProcessResult(
             event_type="delivery_receipt",
@@ -169,6 +189,39 @@ class WebhookProcessorService:
                 wa_message_id=msg_id,
                 waha_session=waha_session,
             )
+
+        # 3. Handle WAHA session status transitions (WORKING / SCAN_QR_CODE / STOPPED / FAILED)
+        if event == "session.status":
+            session_name = str(payload.get("session") or inner.get("name") or "default")
+            status_val = str(inner.get("status") or payload.get("status") or "UNKNOWN")
+            me = inner.get("me") if isinstance(inner.get("me"), dict) else {}
+            phone = me.get("id", "").split("@")[0] if me.get("id") else None
+            push_name = me.get("pushName")
+            event_payload = {
+                "session_name": session_name,
+                "status": status_val,
+                "connected": status_val == "WORKING",
+                "phone_number": phone,
+                "push_name": push_name,
+            }
+            scoped_campaigns = self._resolve_session_campaign_ids(session_name)
+            try:
+                if scoped_campaigns is not None:
+                    camps = (
+                        self._db.table("campaigns")
+                        .select("user_id")
+                        .in_("id", list(scoped_campaigns))
+                        .execute()
+                    )
+                    target_uids = {c.get("user_id") for c in (camps.data or []) if c.get("user_id")}
+                else:
+                    profs = self._db.table("profiles").select("id").limit(50).execute()
+                    target_uids = {p.get("id") for p in (profs.data or []) if p.get("id")}
+                for uid in target_uids:
+                    publish_user_event(uid, "whatsapp.session", event_payload)
+            except Exception:
+                pass
+            return WebhookProcessResult(event_type="session.status", status=status_val)
 
         return WebhookProcessResult(event_type=f"unhandled_{event}", status="ignored")
 
@@ -577,6 +630,22 @@ class WebhookProcessorService:
         elif classification == ReplyClassification.NOT_INTERESTED:
             new_stage = "not_interested"
             self._db.table("leads").update({"pipeline_stage": "not_interested"}).eq("id", lead_id).eq("campaign_id", campaign_id).execute()
+
+        publish_user_event(
+            user_id,
+            "whatsapp.message",
+            {
+                "lead_id": lead_id,
+                "campaign_id": campaign_id,
+                "wa_message_id": wa_message_id,
+                "direction": MessageDirection.INBOUND.value,
+                "status": MessageStatus.READ.value,
+                "message_body": clean_body or "[Non-text media / Audio]",
+                "classification": classification.value,
+                "stage_transition": new_stage,
+                "business_name": lead.get("business_name"),
+            },
+        )
 
         return WebhookProcessResult(
             event_type="inbound_reply",

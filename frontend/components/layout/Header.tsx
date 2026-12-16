@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { createClient } from "@/lib/supabase";
 import { api } from "@/lib/api";
+import { useRealtimeEvent } from "@/components/providers/RealtimeProvider";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -113,6 +114,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
   // Determine dynamic title from pathname
   const getPageTitle = (path: string): string => {
     if (path === "/today" || path === "/") return "Today";
+    if (path.startsWith("/inbox")) return "Inbox";
     if (path.startsWith("/campaigns/new")) return "New campaign";
     if (path.startsWith("/campaigns")) return "Campaigns";
     if (path.startsWith("/leads")) return "Lead details";
@@ -199,6 +201,49 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
       clearInterval(interval);
     };
   }, [applyHeaderResults, loadHeaderData]);
+
+  // Live SSE updates: instant WhatsApp pill sync, daily quota count, and notifications
+  useRealtimeEvent((event) => {
+    if (event.type === "whatsapp.session" && event.data) {
+      setWhatsappStatus((prev) => ({
+        session_name:
+          (event.data.session_name as string) || prev?.session_name || "default",
+        status:
+          (event.data.status as WhatsAppSessionStatus["status"]) ||
+          prev?.status ||
+          "UNKNOWN",
+        connected: Boolean(event.data.connected),
+        phone_number:
+          (event.data.phone_number as string | null | undefined) ??
+          prev?.phone_number,
+        push_name:
+          (event.data.push_name as string | null | undefined) ?? prev?.push_name,
+        single_session_mode: prev?.single_session_mode,
+        daily_sent_count: prev?.daily_sent_count,
+        daily_send_limit: prev?.daily_send_limit,
+        provider: prev?.provider,
+      }));
+    } else if (
+      event.type === "whatsapp.message" &&
+      event.data?.direction === "outbound"
+    ) {
+      setWhatsappStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              daily_sent_count: (prev.daily_sent_count ?? 0) + 1,
+            }
+          : prev
+      );
+    } else if (event.type === "notification.new" && event.data?.notification) {
+      const incoming = event.data.notification as AppNotification;
+      setNotifications((prev) => {
+        if (prev.some((n) => n.id === incoming.id)) return prev;
+        return [incoming, ...prev].slice(0, 20);
+      });
+      setUnreadCount((c) => c + 1);
+    }
+  });
 
   const handleMarkAllRead = async (e: React.MouseEvent) => {
     e.stopPropagation();

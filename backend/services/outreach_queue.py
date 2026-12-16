@@ -22,6 +22,7 @@ from backend.models.whatsapp import (
     SendApprovedBatchRequest,
 )
 from backend.services.discovery import DiscoveryService
+from backend.services.events import publish_user_event
 from backend.services.message_generator import (
     CampaignBudgetExceededError as DraftBudgetExceededError,
     LeadSuppressedError as DraftSuppressedError,
@@ -276,6 +277,15 @@ class OutreachQueueService:
                         followup_attempt=0,
                     )
                     job_state["generated_count"] += 1
+                    publish_user_event(
+                        user_id,
+                        "campaign.progress",
+                        {
+                            "campaign_id": campaign_id,
+                            "phase": "drafts",
+                            "draft_job_state": dict(job_state),
+                        },
+                    )
                 except DraftBudgetExceededError as exc:
                     budget_exhausted = True
                     job_state["failed_count"] += 1
@@ -293,6 +303,15 @@ class OutreachQueueService:
             await asyncio.gather(*(_generate_one(lid) for lid in lead_ids))
         finally:
             job_state["running"] = False
+            publish_user_event(
+                user_id,
+                "campaign.progress",
+                {
+                    "campaign_id": campaign_id,
+                    "phase": "drafts",
+                    "draft_job_state": dict(job_state),
+                },
+            )
 
         return dict(job_state)
 
@@ -675,6 +694,15 @@ class OutreachQueueService:
                     logger.warning("Failed sending message %s in staggered batch: %s", msg_id, fail_exc)
 
                 job_state["processed_count"] += 1
+                publish_user_event(
+                    user_id,
+                    "campaign.progress",
+                    {
+                        "campaign_id": campaign_id,
+                        "phase": "dispatch",
+                        "dispatch_state": dict(job_state),
+                    },
+                )
 
                 # Anti-ban random delay before the next outbound message
                 if idx < len(message_ids) - 1 and max_delay_seconds > 0:
@@ -689,5 +717,14 @@ class OutreachQueueService:
             job_state["running"] = False
             job_state["current_lead_name"] = None
             job_state["next_send_at"] = None
+            publish_user_event(
+                user_id,
+                "campaign.progress",
+                {
+                    "campaign_id": campaign_id,
+                    "phase": "dispatch",
+                    "dispatch_state": dict(job_state),
+                },
+            )
 
         return dict(job_state)

@@ -19,6 +19,7 @@ from backend.models.analysis import (
 )
 from backend.prompts.business_analysis import build_business_analysis_prompt
 from backend.services.ai_client import AIClient
+from backend.services.events import publish_user_event
 from backend.services.scoring import ScoringService
 from backend.services.verification import VerificationService
 
@@ -265,6 +266,17 @@ class AIAnalysisService:
 
         logger.info(
             f"Successfully completed AI analysis for lead {lead_id}: score={score_res.fit_score}, stage={new_stage}"
+        )
+        publish_user_event(
+            user_id,
+            "campaign.progress",
+            {
+                "campaign_id": lead.get("campaign_id"),
+                "phase": "analysis",
+                "lead_id": lead_id,
+                "fit_score": score_res.fit_score,
+                "pipeline_stage": new_stage,
+            },
         )
 
         return {

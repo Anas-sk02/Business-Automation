@@ -330,5 +330,50 @@ class OutreachQueueResponse(BaseModel):
     draft_job_state: OutreachQueueDraftJobState
 
 
+class InboxConversationItem(BaseModel):
+    """Unified WhatsApp inbox conversation row grouped by lead."""
+
+    lead_id: str
+    campaign_id: str
+    campaign_name: str
+    business_name: str
+    phone: Optional[str] = None
+    whatsapp_status: str = "unknown"
+    pipeline_stage: str = "discovered"
+    fit_score: Optional[int] = None
+    is_suppressed: bool = False
+    suppression_reason: Optional[str] = None
+    last_message_id: str
+    last_message_body: str
+    last_message_direction: MessageDirection
+    last_message_status: MessageStatus
+    last_message_at: Optional[datetime] = None
+    reply_classification: Optional[ReplyClassification] = None
+    needs_reply: bool = False
+    has_active_draft: bool = False
+    total_messages: int = 0
+
+
+class WhatsAppInboxResponse(BaseModel):
+    """Unified multi-campaign WhatsApp inbox payload with filter counts."""
+
+    conversations: List[InboxConversationItem] = Field(default_factory=list)
+    counts: Dict[str, int] = Field(default_factory=dict)
+
+
+class SendDirectReplyRequest(BaseModel):
+    """Human-authored direct reply sent inside an active conversation thread."""
+
+    message_body: str = Field(..., min_length=1, max_length=2000)
+
+    @field_validator("message_body")
+    @classmethod
+    def validate_reply_body(cls, value: str) -> str:
+        clean = value.strip()
+        if not clean:
+            raise ValueError("Reply message cannot be empty")
+        return clean
+
+
 
 

@@ -23,7 +23,34 @@ export interface RequestOptions extends RequestInit {
  * Universal API client for communicating with the FastAPI backend.
  * Enforces JWT authentication, manages query params, and normalizes errors.
  */
+let inFlightApiRequests = 0;
+
+export function getInFlightApiCount(): number {
+  return inFlightApiRequests;
+}
+
+function adjustInFlightCount(delta: number) {
+  inFlightApiRequests = Math.max(0, inFlightApiRequests + delta);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("sf:api-activity", { detail: inFlightApiRequests })
+    );
+  }
+}
+
 export async function apiClient<T>(
+  endpoint: string,
+  options: RequestOptions = {}
+): Promise<T> {
+  adjustInFlightCount(1);
+  try {
+    return await _executeApiRequest<T>(endpoint, options);
+  } finally {
+    adjustInFlightCount(-1);
+  }
+}
+
+async function _executeApiRequest<T>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<T> {

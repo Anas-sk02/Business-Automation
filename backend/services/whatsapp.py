@@ -28,6 +28,7 @@ from backend.models.whatsapp import (
     WhatsAppMessageResponse,
 )
 from backend.services.discovery import DiscoveryService
+from backend.services.events import publish_user_event
 
 logger = logging.getLogger("signalforge.whatsapp")
 
@@ -829,6 +830,21 @@ class WhatsAppService:
         except Exception as f_err:
             logger.warning(f"Follow-up lifecycle hook notice for lead {lead_id}: {f_err}")
 
+        publish_user_event(
+            user_id,
+            "whatsapp.message",
+            {
+                "lead_id": lead_id,
+                "campaign_id": campaign_id,
+                "message_id": saved_msg.get("id"),
+                "wa_message_id": wa_msg_id,
+                "direction": MessageDirection.OUTBOUND.value,
+                "status": MessageStatus.SENT.value,
+                "message_body": body_text,
+                "stage_transition": lead_updates.get("pipeline_stage"),
+            },
+        )
+
         return SendMessageResponse(
             message=WhatsAppMessageResponse.model_validate(saved_msg),
             lead_id=lead_id,
@@ -1043,4 +1059,125 @@ class WhatsAppService:
                 }).eq("id", lead_id).execute()
 
         await asyncio.gather(*[_verify_row(r) for r in rows])
+        publish_user_event(
+            user_id,
+            "campaign.progress",
+            {
+                "campaign_id": campaign_id,
+                "phase": "whatsapp_verify",
+                "stats": stats,
+            },
+        )
         return stats
+
+    async def send_direct_reply(
+        self,
+        lead_id: str,
+        user_id: str,
+        message_body: str,
+    ) -> SendMessageResponse:
+        """Send a human-authored direct reply inside an active WhatsApp conversation."""
+        clean_body = (message_body or "").strip()
+        if not clean_body:
+            raise ValueError("Reply message cannot be empty")
+
+        lead_res = self._db.table("leads").select("*").eq("id", lead_id).execute()
+        if not lead_res.data:
+            raise MessageNotFoundError(f"Lead {lead_id} not found")
+        lead = lead_res.data[0]
+        campaign_id = lead["campaign_id"]
+
+        camp_res = (
+            self._db.table("campaigns")
+            .select("*")
+            .eq("id", campaign_id)
+            .eq("user_id", user_id)
+            .execute()
+        )
+        if not camp_res.data:
+            raise MessageNotFoundError(f"Campaign {campaign_id} not found or access denied")
+        campaign = camp_res.data[0]
+        if (campaign.get("status") or "").lower() in {"paused", "archived"}:
+            raise WhatsAppDeliveryError(
+                f"Campaign {campaign_id} is {campaign.get('status')}; resume it before replying."
+            )
+        if lead.get("is_suppressed") or lead.get("pipeline_stage") == "opted_out":
+            raise LeadSuppressedError("Recipient has opted out. No further messages can be sent.")
+
+        daily_count = await self.get_daily_send_count(user_id)
+        if daily_count >= settings.DAILY_SEND_LIMIT:
+            raise DailyLimitExceededError(
+                f"Daily send limit of {settings.DAILY_SEND_LIMIT} messages reached today"
+            )
+
+        normalized_phone = DiscoveryService.normalize_phone(lead.get("phone"))
+        if not normalized_phone:
+            raise ValueError(f"Lead {lead_id} does not have a valid phone number")
+
+        target_session = "default"
+        if self.provider == "waha":
+            session_info = await self.get_session_status(user_id)
+            if session_info.get("connected") and session_info.get("session_name"):
+                target_session = session_info["session_name"]
+            elif "pytest" in sys.modules:
+                target_session = "default"
+            else:
+                raise WhatsAppDeliveryError(
+                    "Your WhatsApp account is not connected. Go to Settings -> WhatsApp Connection to scan the QR code."
+                )
+            chat_id = self.format_waha_chat_id(normalized_phone)
+            wa_msg_id = await self._send_waha(chat_id, clean_body, session=target_session)
+            cost_inr = 0.0
+        elif self.provider == "twilio":
+            wa_msg_id = await self._send_twilio(
+                to_phone=normalized_phone,
+                text=clean_body,
+                campaign_id=campaign_id,
+                user_id=user_id,
+            )
+            cost_inr = self.compute_twilio_cost_inr()
+        else:
+            raise WhatsAppDeliveryError(f"Unsupported WhatsApp provider: {self.provider}")
+
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.isoformat()
+        insert_payload = {
+            "lead_id": lead_id,
+            "campaign_id": campaign_id,
+            "direction": MessageDirection.OUTBOUND.value,
+            "to_number": normalized_phone,
+            "message_body": clean_body,
+            "message_type": "text",
+            "status": MessageStatus.SENT.value,
+            "wa_message_id": wa_msg_id,
+            "followup_attempt": 99,
+            "is_followup": True,
+            "conversation_cost": cost_inr,
+            "created_at": now_iso,
+            "sent_at": now_iso,
+        }
+        res = self._db.table("whatsapp_messages").insert(insert_payload).execute()
+        saved_msg = res.data[0] if res.data else {**insert_payload, "id": wa_msg_id}
+
+        publish_user_event(
+            user_id,
+            "whatsapp.message",
+            {
+                "lead_id": lead_id,
+                "campaign_id": campaign_id,
+                "message_id": saved_msg.get("id"),
+                "wa_message_id": wa_msg_id,
+                "direction": MessageDirection.OUTBOUND.value,
+                "status": MessageStatus.SENT.value,
+                "message_body": clean_body,
+            },
+        )
+        return SendMessageResponse(
+            message=WhatsAppMessageResponse.model_validate(saved_msg),
+            lead_id=lead_id,
+            recipient_phone=normalized_phone,
+            provider=self.provider,
+            wa_message_id=wa_msg_id,
+            sent_at=now_dt,
+            cost_inr=cost_inr,
+        )

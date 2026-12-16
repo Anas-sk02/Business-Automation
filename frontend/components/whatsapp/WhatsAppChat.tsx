@@ -8,6 +8,7 @@ import type {
   MessageStatus,
 } from "@/types";
 import { api, ApiClientError } from "@/lib/api";
+import { useRealtimeEvent } from "@/components/providers/RealtimeProvider";
 import { MessageDraftEditor } from "./MessageDraftEditor";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +19,7 @@ import {
   RotateCw,
   ShieldAlert,
   Info,
+  Send,
 } from "lucide-react";
 
 interface WhatsAppChatProps {
@@ -164,6 +166,8 @@ export function WhatsAppChat({
   const [isGeneratingDraft, setIsGeneratingDraft] = useState<boolean>(false);
   const [isSavingDraft, setIsSavingDraft] = useState<boolean>(false);
   const [isSendingMessage, setIsSendingMessage] = useState<boolean>(false);
+  const [replyText, setReplyText] = useState<string>("");
+  const [isSendingReply, setIsSendingReply] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -255,6 +259,53 @@ export function WhatsAppChat({
       scrollToBottom();
     }
   }, [isLoading, messages.length]);
+
+  // Real-time SSE updates for incoming replies, outbound dispatches, and ack receipts
+  useRealtimeEvent((event) => {
+    if (!event.data || event.data.lead_id !== leadId) return;
+    if (event.type === "whatsapp.message") {
+      fetchMessages();
+      const stageVal = event.data.stage_transition as string | undefined;
+      if (stageVal && onStageChange) {
+        onStageChange(stageVal);
+      }
+    } else if (event.type === "whatsapp.ack") {
+      const waId = event.data.wa_message_id as string | undefined;
+      const newStatus = event.data.status as MessageStatus | undefined;
+      if (waId && newStatus) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.wa_message_id === waId ? { ...m, status: newStatus } : m
+          )
+        );
+      }
+    }
+  });
+
+  const handleSendDirectReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = replyText.trim();
+    if (!clean) return;
+    setIsSendingReply(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      await api.post(`/api/leads/${leadId}/whatsapp/reply`, {
+        message_body: clean,
+      });
+      setReplyText("");
+      setFeedback("Reply sent via WhatsApp.");
+      await fetchMessages();
+    } catch (err: unknown) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+      } else {
+        setError("Failed to send WhatsApp reply.");
+      }
+    } finally {
+      setIsSendingReply(false);
+    }
+  };
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -569,31 +620,72 @@ export function WhatsAppChat({
           isRegenerating={isGeneratingDraft}
         />
       ) : (
-        /* Empty Draft State: Action to Generate */
-        <div className="rounded-lg border border-dashed border-border bg-card p-6 text-center space-y-3">
-          <p className="text-xs text-muted-foreground">
-            No active message draft for this lead.
-          </p>
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            onClick={() => handleGenerateDraft()}
-            disabled={isGeneratingDraft || !recipientPhone}
-            className="text-xs bg-primary text-primary-foreground"
-          >
-            <RotateCw
-              className={`mr-1.5 size-3.5 ${
-                isGeneratingDraft ? "animate-spin" : ""
-              }`}
-            />
-            {isGeneratingDraft ? "Drafting with AI..." : "Generate outreach draft"}
-          </Button>
-          {!recipientPhone && (
-            <p className="text-[11px] text-caution">
-              No phone number listed on this lead. Add a phone number to enable outreach.
-            </p>
+        /* Active Conversation Reply Bar + Optional AI Draft Action */
+        <div className="space-y-3">
+          {messages.length > 0 && recipientPhone && (
+            <form
+              onSubmit={handleSendDirectReply}
+              className="rounded-lg border border-border bg-card p-3 flex flex-col sm:flex-row gap-2 items-stretch sm:items-end"
+            >
+              <div className="flex-1 space-y-1">
+                <label
+                  htmlFor={`quick-reply-${leadId}`}
+                  className="text-[11px] font-medium text-muted-foreground"
+                >
+                  Quick WhatsApp reply
+                </label>
+                <input
+                  id={`quick-reply-${leadId}`}
+                  type="text"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder="Type a reply to send directly via your linked WhatsApp..."
+                  className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                />
+              </div>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isSendingReply || !replyText.trim()}
+                className="h-9 text-xs"
+              >
+                <Send className="mr-1.5 size-3.5" />
+                {isSendingReply ? "Sending..." : "Send reply"}
+              </Button>
+            </form>
           )}
+
+          <div className="rounded-lg border border-dashed border-border bg-card p-5 text-center space-y-2.5">
+            <p className="text-xs text-muted-foreground">
+              {messages.length > 0
+                ? "Want an AI-crafted follow-up draft instead?"
+                : "No active message draft for this lead."}
+            </p>
+            <Button
+              type="button"
+              variant={messages.length > 0 ? "outline" : "default"}
+              size="sm"
+              onClick={() => handleGenerateDraft()}
+              disabled={isGeneratingDraft || !recipientPhone}
+              className={`text-xs ${
+                messages.length > 0
+                  ? ""
+                  : "bg-primary text-primary-foreground"
+              }`}
+            >
+              <RotateCw
+                className={`mr-1.5 size-3.5 ${
+                  isGeneratingDraft ? "animate-spin" : ""
+                }`}
+              />
+              {isGeneratingDraft ? "Drafting with AI..." : "Generate outreach draft"}
+            </Button>
+            {!recipientPhone && (
+              <p className="text-[11px] text-caution">
+                No phone number listed on this lead. Add a phone number to enable outreach.
+              </p>
+            )}
+          </div>
         </div>
       )}
     </div>

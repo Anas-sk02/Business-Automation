@@ -16,6 +16,7 @@ from phonenumbers import PhoneNumberType
 
 from backend.config import settings
 from backend.database import get_supabase_client, has_migration_003_columns
+from backend.services.events import publish_user_event
 
 logger = logging.getLogger("signalforge.discovery")
 
@@ -1205,6 +1206,17 @@ class DiscoveryService:
                     self._db.table("campaigns").update({
                         "discovery_queries_completed": queries_completed,
                     }).eq("id", campaign_id).eq("user_id", user_id).execute()
+                    publish_user_event(
+                        user_id,
+                        "campaign.progress",
+                        {
+                            "campaign_id": campaign_id,
+                            "phase": "discovery",
+                            "status": "discovering",
+                            "discovery_queries_completed": queries_completed,
+                            "total_leads_found": total_leads_found,
+                        },
+                    )
 
                 # Determine final status update based on halt reason
                 if halt_reason == "paused":
@@ -1224,6 +1236,17 @@ class DiscoveryService:
                         "status": "discovery_complete",
                         "completed_at": complete_iso,
                     }).eq("id", campaign_id).eq("user_id", user_id).execute()
+                    publish_user_event(
+                        user_id,
+                        "campaign.progress",
+                        {
+                            "campaign_id": campaign_id,
+                            "phase": "discovery",
+                            "status": final_status,
+                            "discovery_queries_completed": queries_completed,
+                            "total_leads_found": total_leads_found,
+                        },
+                    )
 
                     # Auto-verify WhatsApp numbers via WAHA when running against live DB/provider
                     if (

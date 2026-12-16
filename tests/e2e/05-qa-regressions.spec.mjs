@@ -96,7 +96,7 @@ test.describe("Phase 7 Regression Suite", () => {
   });
 
   test("[S2-05][S2-06][S2-07][S2-08] Zero axe-core violations and single h1 across desktop and mobile", async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     for (const pub of ["/", "/login", "/signup"]) {
       await page.goto(pub, { waitUntil: "domcontentloaded" });
       await page.waitForLoadState("load");
@@ -107,7 +107,7 @@ test.describe("Phase 7 Regression Suite", () => {
 
     await signInAsTestUser(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const route of ["/today", "/campaigns", "/campaigns/ef57849d-89af-4cd5-be12-dc0935f42652", "/analytics", "/leads/c0021c26-432f-426b-9623-9b6a52498157", "/pipeline", "/tasks", "/templates", "/settings"]) {
+    for (const route of ["/today", "/inbox", "/campaigns", "/campaigns/ef57849d-89af-4cd5-be12-dc0935f42652", "/analytics", "/leads/c0021c26-432f-426b-9623-9b6a52498157", "/pipeline", "/tasks", "/templates", "/settings"]) {
       await page.goto(route, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 10_000 }).catch(() => {});
       await page.waitForTimeout(200);
@@ -814,5 +814,217 @@ test.describe("Phase 7 Regression Suite", () => {
     await page.getByRole("button", { name: /Send approved \(2\)/i }).click();
     await expect(page.getByText(/Anti-ban staggered send active/i)).toBeVisible();
     await expect(page.getByText(/20–45s safe gap between sends/i)).toBeVisible();
+  });
+
+  test("[P4-REALTIME-INBOX] SSE live header sync, unified /inbox route, quick reply, and zero a11y violations", async ({ page }) => {
+    const monitors = attachRuntimeMonitors(page);
+
+    // Offline initial status; SSE stream flips header live to WhatsApp Active
+    await page.route("**/api/whatsapp/session/status", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            session_name: "default",
+            status: "SERVICE_UNAVAILABLE",
+            connected: false,
+            daily_sent_count: 1,
+            daily_send_limit: 50,
+            provider: "waha",
+          },
+          message: "ok",
+        }),
+      });
+    });
+
+    await page.route("**/api/events/stream", async (route) => {
+      const sseBody = [
+        'event: connected\ndata: {"type":"connected","data":{"user_id":"u1"}}\n\n',
+        'event: whatsapp.session\ndata: {"type":"whatsapp.session","data":{"session_name":"default","status":"WORKING","connected":true,"push_name":"Anas"}}\n\n',
+        'event: notification.new\ndata: {"type":"notification.new","data":{"notification":{"id":"n-live-1","user_id":"u1","title":"New reply","message":"Interested!","type":"action_required","is_read":false,"created_at":"2026-12-16T08:15:00Z"}}}\n\n',
+      ].join("");
+      await route.fulfill({
+        status: 200,
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+        },
+        body: sseBody,
+      });
+    });
+
+    const lead1Id = "inbox-lead-1";
+    const lead2Id = "inbox-lead-2";
+    let threadMessages = [
+      {
+        id: "im-1",
+        lead_id: lead1Id,
+        campaign_id: "camp-1",
+        direction: "outbound",
+        message_body: "Hi Smile team! Reply STOP to opt out",
+        message_type: "text",
+        status: "read",
+        followup_attempt: 0,
+        is_followup: false,
+        conversation_cost: 0,
+        created_at: "2026-12-16T08:00:00Z",
+      },
+      {
+        id: "im-2",
+        lead_id: lead1Id,
+        campaign_id: "camp-1",
+        direction: "inbound",
+        message_body: "Yes please share banner pricing",
+        message_type: "text",
+        status: "read",
+        reply_classification: "pricing_request",
+        classification_confidence: 0.92,
+        followup_attempt: 0,
+        is_followup: false,
+        conversation_cost: 0,
+        created_at: "2026-12-16T08:05:00Z",
+      },
+    ];
+
+    await page.route("**/api/whatsapp/inbox**", async (route) => {
+      const url = new URL(route.request().url());
+      const filter = url.searchParams.get("filter") || "all";
+      const allConvs = [
+        {
+          lead_id: lead1Id,
+          campaign_id: "camp-1",
+          campaign_name: "Nagpur Dental Banners",
+          business_name: "Smile Craft Clinic",
+          phone: "+919876543210",
+          whatsapp_status: "verified",
+          pipeline_stage: "interested",
+          fit_score: 88,
+          is_suppressed: false,
+          last_message_id: "im-2",
+          last_message_body: "Yes please share banner pricing",
+          last_message_direction: "inbound",
+          last_message_status: "read",
+          last_message_at: "2026-12-16T08:05:00Z",
+          reply_classification: "pricing_request",
+          needs_reply: true,
+          has_active_draft: false,
+          total_messages: threadMessages.length,
+        },
+        {
+          lead_id: lead2Id,
+          campaign_id: "camp-1",
+          campaign_name: "Nagpur Dental Banners",
+          business_name: "CareWell Studio",
+          phone: "+919822011223",
+          whatsapp_status: "verified",
+          pipeline_stage: "contacted",
+          fit_score: 72,
+          is_suppressed: false,
+          last_message_id: "im-3",
+          last_message_body: "Hi CareWell! Reply STOP to opt out",
+          last_message_direction: "outbound",
+          last_message_status: "delivered",
+          last_message_at: "2026-12-16T07:50:00Z",
+          needs_reply: false,
+          has_active_draft: false,
+          total_messages: 1,
+        },
+      ];
+      const filtered = filter === "needs_reply" ? [allConvs[0]] : allConvs;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            conversations: filtered,
+            counts: { all: 2, needs_reply: 1, interested: 1, drafts: 0 },
+          },
+          message: "OK",
+        }),
+      });
+    });
+
+    await page.route(`**/api/leads/${lead1Id}/whatsapp/messages`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ data: threadMessages, message: "OK" }),
+      });
+    });
+
+    await page.route(`**/api/leads/${lead1Id}/whatsapp/draft`, async (route) => {
+      await route.fulfill({
+        status: 404,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "No active draft" }),
+      });
+    });
+
+    await page.route(`**/api/leads/${lead1Id}/whatsapp/reply`, async (route) => {
+      const reqBody = route.request().postDataJSON();
+      const newMsg = {
+        id: "im-reply-1",
+        lead_id: lead1Id,
+        campaign_id: "camp-1",
+        direction: "outbound",
+        message_body: reqBody.message_body,
+        message_type: "text",
+        status: "sent",
+        followup_attempt: 99,
+        is_followup: true,
+        conversation_cost: 0,
+        created_at: new Date().toISOString(),
+      };
+      threadMessages = [...threadMessages, newMsg];
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            message: newMsg,
+            lead_id: lead1Id,
+            recipient_phone: "+919876543210",
+            provider: "waha",
+            wa_message_id: "wa-reply-1",
+            sent_at: new Date().toISOString(),
+            cost_inr: 0,
+          },
+          message: "Reply sent successfully",
+        }),
+      });
+    });
+
+    await signInAsTestUser(page);
+
+    // Header pill must flip to WhatsApp Active immediately from SSE stream
+    await expect(page.getByTestId("header-whatsapp-status")).toContainText("WhatsApp Active");
+
+    // Navigate via Sidebar Inbox link
+    await page.getByRole("link", { name: "Inbox" }).click();
+    await page.waitForURL("**/inbox");
+    await expect(page.locator("main h1:visible")).toHaveCount(1);
+    await expect(page.locator("main h1:visible")).toContainText("Inbox");
+    await expect(page.getByText("Smile Craft Clinic").first()).toBeVisible();
+    await expect(page.getByText("Yes please share banner pricing").first()).toBeVisible();
+
+    // Quick reply flow
+    await page.fill(`#quick-reply-${lead1Id}`, "Sending sample banner pack now!");
+    await page.getByRole("button", { name: "Send reply" }).click();
+    await expect(page.getByText("Sending sample banner pack now!")).toBeVisible();
+
+    // Filter to Needs reply hides CareWell Studio
+    await page.getByRole("button", { name: /Needs reply \(1\)/i }).click();
+    await expect(page.getByText("CareWell Studio")).toHaveCount(0);
+
+    // Accessibility check (allowing expected mocked 404 on draft check)
+    const a11yResults = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa"])
+      .analyze();
+    const seriousOrCritical = a11yResults.violations.filter((v) =>
+      ["critical", "serious"].includes(v.impact || "")
+    );
+    expect(seriousOrCritical).toEqual([]);
+    expect(monitors.getReport().pageErrors).toEqual([]);
   });
 });

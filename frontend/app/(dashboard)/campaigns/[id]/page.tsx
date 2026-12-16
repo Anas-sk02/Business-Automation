@@ -4,6 +4,7 @@ import { useEffect, useState, use, Suspense, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { useRealtimeEvent } from "@/components/providers/RealtimeProvider";
 import type {
   Campaign,
   ResponseEnvelope,
@@ -198,6 +199,20 @@ function CampaignDetailContent({
       ignore = true;
     };
   }, [campaignId, loadProgressStats]);
+
+  // Real-time SSE updates: keep Progress Strip, LeadTable, and OutreachQueue live
+  useRealtimeEvent((event) => {
+    if (!event.data || event.data.campaign_id !== campaignId) return;
+    if (
+      event.type === "campaign.progress" ||
+      event.type === "whatsapp.message" ||
+      event.type === "whatsapp.ack"
+    ) {
+      loadProgressStats();
+      setTableRefreshKey((k) => k + 1);
+      setQueueRefreshKey((k) => k + 1);
+    }
+  });
 
   const handlePauseResume = async () => {
     if (!campaign) return;

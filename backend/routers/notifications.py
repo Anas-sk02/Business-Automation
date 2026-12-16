@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from backend.database import get_supabase_client
 from backend.dependencies import get_current_user
+from backend.services.events import publish_user_event
 from backend.models.common import ResponseEnvelope
 from backend.models.notification import (
     MarkReadResponse,
@@ -52,6 +53,11 @@ def create_notification(
         }
         res = db.table("notifications").insert(payload).execute()
         if res.data:
+            publish_user_event(
+                str(user_id),
+                "notification.new",
+                {"notification": res.data[0]},
+            )
             return res.data[0]
         return None
     except Exception as exc:

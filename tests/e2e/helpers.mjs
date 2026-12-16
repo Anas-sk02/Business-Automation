@@ -43,8 +43,12 @@ export function attachRuntimeMonitors(page, options = {}) {
   });
 
   page.on("requestfailed", (req) => {
-    if (!allowExpectedErrors) {
-      failedRequests.push(`${req.method()} ${req.url()} :: ${req.failure()?.errorText || "failed"}`);
+    const errText = req.failure()?.errorText || "failed";
+    if (
+      !allowExpectedErrors &&
+      !(req.url().includes("/api/events/stream") && errText === "net::ERR_ABORTED")
+    ) {
+      failedRequests.push(`${req.method()} ${req.url()} :: ${errText}`);
     }
   });
 

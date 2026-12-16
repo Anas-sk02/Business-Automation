@@ -6,6 +6,7 @@ import {
   CalendarCheck2,
   Target,
   Columns3,
+  Inbox,
   CheckSquare,
   BarChart3,
   MessageSquareQuote,
@@ -21,6 +22,7 @@ interface NavItem {
 
 const mainNavItems: NavItem[] = [
   { label: "Today", href: "/today", icon: CalendarCheck2 },
+  { label: "Inbox", href: "/inbox", icon: Inbox },
   { label: "Campaigns", href: "/campaigns", icon: Target },
   { label: "Pipeline", href: "/pipeline", icon: Columns3 },
   { label: "Tasks", href: "/tasks", icon: CheckSquare },

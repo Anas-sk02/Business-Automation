@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { RealtimeProvider } from "@/components/providers/RealtimeProvider";
 import { api } from "@/lib/api";
 import { createClient } from "@/lib/supabase";
 import type { UserProfile, ResponseEnvelope } from "@/types";
@@ -74,7 +75,8 @@ export function AppShell({ children }: AppShellProps) {
   }, []);
 
   return (
-    <div className="flex h-screen w-full bg-background overflow-hidden">
+    <RealtimeProvider>
+      <div className="flex h-screen w-full bg-background overflow-hidden">
       {/* Desktop & Tablet Sidebar */}
       <div className="hidden md:flex shrink-0 h-full">
         <Suspense fallback={<aside className="w-56 h-full bg-card border-r border-border" />}>
@@ -104,5 +106,6 @@ export function AppShell({ children }: AppShellProps) {
         </main>
       </div>
     </div>
+    </RealtimeProvider>
   );
 }

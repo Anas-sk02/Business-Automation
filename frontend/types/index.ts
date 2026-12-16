@@ -859,6 +859,53 @@ export interface SendApprovedBatchResponse {
   message: string;
 }
 
+// Phase 4: Real-Time SSE & Unified WhatsApp Inbox Types
+export type RealtimeEventType =
+  | "connected"
+  | "whatsapp.session"
+  | "whatsapp.message"
+  | "whatsapp.ack"
+  | "campaign.progress"
+  | "notification.new";
+
+export interface RealtimeEventPayload<T = Record<string, unknown>> {
+  type: RealtimeEventType | string;
+  data: T;
+  timestamp?: string;
+}
+
+export interface InboxConversationItem {
+  lead_id: string;
+  campaign_id: string;
+  campaign_name: string;
+  business_name: string;
+  phone?: string | null;
+  whatsapp_status: string;
+  pipeline_stage: string;
+  fit_score?: number | null;
+  is_suppressed: boolean;
+  suppression_reason?: string | null;
+  last_message_id: string;
+  last_message_body: string;
+  last_message_direction: "outbound" | "inbound";
+  last_message_status: MessageStatus;
+  last_message_at?: string | null;
+  reply_classification?: ReplyClassification | null;
+  needs_reply: boolean;
+  has_active_draft: boolean;
+  total_messages: number;
+}
+
+export interface WhatsAppInboxData {
+  conversations: InboxConversationItem[];
+  counts: {
+    all: number;
+    needs_reply: number;
+    interested: number;
+    drafts: number;
+  };
+}
+
 
 
 

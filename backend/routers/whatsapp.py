@@ -21,13 +21,17 @@ from fastapi.responses import PlainTextResponse
 from backend.config import settings
 from backend.database import get_supabase_client
 from backend.dependencies import get_current_user, get_owned_lead
+from backend.services.events import publish_user_event
 from backend.models.common import ResponseEnvelope
 from backend.models.whatsapp import (
     GenerateDraftRequest,
+    InboxConversationItem,
+    SendDirectReplyRequest,
     SendMessageRequest,
     SendMessageResponse,
     UpdateDraftRequest,
     WhatsAppDraftResponse,
+    WhatsAppInboxResponse,
     WhatsAppMessageResponse,
     WhatsAppSessionQRResponse,
     WhatsAppSessionStatus,
@@ -244,6 +248,40 @@ async def send_whatsapp_message(
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
 
 
+@router.post(
+    "/leads/{id}/whatsapp/reply",
+    response_model=ResponseEnvelope[SendMessageResponse],
+    summary="Send a direct human-authored reply in an existing conversation",
+)
+async def send_whatsapp_direct_reply(
+    id: str,
+    body: SendDirectReplyRequest,
+    lead: Dict[str, Any] = Depends(get_owned_lead),
+    user: Dict[str, Any] = Depends(get_current_user),
+) -> ResponseEnvelope[SendMessageResponse]:
+    """Send a manual reply directly from WhatsAppChat or /inbox."""
+    db = get_supabase_client()
+    whatsapp_service = WhatsAppService(db_client=db)
+    try:
+        sent_response = await whatsapp_service.send_direct_reply(
+            lead_id=lead["id"],
+            user_id=user["id"],
+            message_body=body.message_body,
+        )
+        return ResponseEnvelope(
+            data=sent_response,
+            message="Reply sent successfully",
+        )
+    except MessageNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except (DeliverySuppressedError, ValueError) as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except DailyLimitExceededError as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc))
+    except WhatsAppDeliveryError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+
 @router.get(
     "/leads/{id}/whatsapp/messages",
     response_model=ResponseEnvelope[List[WhatsAppMessageResponse]],
@@ -277,6 +315,163 @@ async def get_lead_whatsapp_messages(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve WhatsApp conversation history",
+        ) from exc
+
+
+# ============================================================================
+# Unified WhatsApp Inbox Endpoint
+# ============================================================================
+
+@router.get(
+    "/whatsapp/inbox",
+    response_model=ResponseEnvelope[WhatsAppInboxResponse],
+    summary="List unified WhatsApp conversations across campaigns",
+    tags=["WhatsApp"],
+)
+async def get_whatsapp_inbox(
+    filter: str = Query(default="all", description="Filter: all, needs_reply, interested, drafts"),
+    search: Optional[str] = Query(default=None, description="Search by business name, phone, or message"),
+    campaign_id: Optional[str] = Query(default=None, description="Optional campaign scope"),
+    limit: int = Query(default=50, ge=1, le=200),
+    user: Dict[str, Any] = Depends(get_current_user),
+) -> ResponseEnvelope[WhatsAppInboxResponse]:
+    """Return user's WhatsApp conversations grouped by lead and sorted by latest activity."""
+    db = get_supabase_client()
+    user_id = user["id"]
+
+    try:
+        camp_query = db.table("campaigns").select("id, name").eq("user_id", user_id)
+        if campaign_id:
+            camp_query = camp_query.eq("id", campaign_id)
+        camp_res = camp_query.execute()
+        campaigns = {c["id"]: c.get("name") or "Campaign" for c in (camp_res.data or []) if c.get("id")}
+
+        if not campaigns:
+            return ResponseEnvelope(
+                data=WhatsAppInboxResponse(
+                    conversations=[],
+                    counts={"all": 0, "needs_reply": 0, "interested": 0, "drafts": 0},
+                ),
+                message="Inbox retrieved successfully",
+            )
+
+        campaign_ids = list(campaigns.keys())
+        leads_res = (
+            db.table("leads")
+            .select(
+                "id, campaign_id, business_name, phone, whatsapp_status, "
+                "pipeline_stage, fit_score, is_suppressed, suppression_reason"
+            )
+            .in_("campaign_id", campaign_ids)
+            .execute()
+        )
+        leads_by_id = {r["id"]: r for r in (leads_res.data or []) if r.get("id")}
+
+        msg_res = (
+            db.table("whatsapp_messages")
+            .select("*")
+            .in_("campaign_id", campaign_ids)
+            .order("created_at", desc=True)
+            .limit(1000)
+            .execute()
+        )
+        all_msgs = [m for m in (msg_res.data or []) if m.get("status") != "cancelled"]
+
+        grouped: Dict[str, Dict[str, Any]] = {}
+        for m in all_msgs:
+            lid = m.get("lead_id")
+            if not lid or lid not in leads_by_id:
+                continue
+            bucket = grouped.get(lid)
+            if bucket is None:
+                bucket = {
+                    "latest": m,
+                    "count": 1,
+                    "has_active_draft": m.get("status") in ("draft", "pending_approval", "approved"),
+                    "classification": m.get("reply_classification"),
+                }
+                grouped[lid] = bucket
+            else:
+                bucket["count"] += 1
+                if m.get("status") in ("draft", "pending_approval", "approved"):
+                    bucket["has_active_draft"] = True
+                if not bucket["classification"] and m.get("reply_classification"):
+                    bucket["classification"] = m.get("reply_classification")
+
+        all_items: List[InboxConversationItem] = []
+        for lid, info in grouped.items():
+            lead = leads_by_id[lid]
+            latest = info["latest"]
+            stage = str(lead.get("pipeline_stage") or "discovered").lower()
+            cid = str(lead.get("campaign_id") or latest.get("campaign_id") or "")
+            direction = str(latest.get("direction") or "outbound")
+            needs_reply = (direction == "inbound") or (stage in ("replied", "interested", "followup_due"))
+
+            all_items.append(
+                InboxConversationItem(
+                    lead_id=lid,
+                    campaign_id=cid,
+                    campaign_name=campaigns.get(cid, "Campaign"),
+                    business_name=lead.get("business_name") or "Unknown Business",
+                    phone=lead.get("phone") or latest.get("to_number") or latest.get("from_number"),
+                    whatsapp_status=lead.get("whatsapp_status") or "unknown",
+                    pipeline_stage=stage,
+                    fit_score=lead.get("fit_score"),
+                    is_suppressed=bool(lead.get("is_suppressed")),
+                    suppression_reason=lead.get("suppression_reason"),
+                    last_message_id=str(latest.get("id") or ""),
+                    last_message_body=str(latest.get("message_body") or ""),
+                    last_message_direction=latest.get("direction") or "outbound",
+                    last_message_status=latest.get("status") or "sent",
+                    last_message_at=latest.get("created_at") or latest.get("sent_at"),
+                    reply_classification=info["classification"],
+                    needs_reply=needs_reply,
+                    has_active_draft=bool(info["has_active_draft"]),
+                    total_messages=int(info["count"]),
+                )
+            )
+
+        counts = {
+            "all": len(all_items),
+            "needs_reply": sum(1 for it in all_items if it.needs_reply and not it.is_suppressed),
+            "interested": sum(1 for it in all_items if it.pipeline_stage in ("interested", "meeting_scheduled", "proposal_sent")),
+            "drafts": sum(1 for it in all_items if it.has_active_draft),
+        }
+
+        filtered = all_items
+        f_norm = (filter or "all").strip().lower()
+        if f_norm == "needs_reply":
+            filtered = [it for it in filtered if it.needs_reply and not it.is_suppressed]
+        elif f_norm == "interested":
+            filtered = [
+                it for it in filtered
+                if it.pipeline_stage in ("interested", "meeting_scheduled", "proposal_sent")
+            ]
+        elif f_norm == "drafts":
+            filtered = [it for it in filtered if it.has_active_draft]
+
+        if search and search.strip():
+            q = search.strip().lower()
+            filtered = [
+                it for it in filtered
+                if q in it.business_name.lower()
+                or q in (it.phone or "").lower()
+                or q in it.campaign_name.lower()
+                or q in it.last_message_body.lower()
+            ]
+
+        return ResponseEnvelope(
+            data=WhatsAppInboxResponse(
+                conversations=filtered[:limit],
+                counts=counts,
+            ),
+            message="Inbox retrieved successfully",
+        )
+    except Exception as exc:
+        logger.error(f"Error fetching WhatsApp inbox for user {user_id}: {exc}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to retrieve WhatsApp inbox",
         ) from exc
 
 
@@ -368,6 +563,7 @@ async def start_whatsapp_session(
 
     try:
         res = await svc.start_session(user_id)
+        publish_user_event(user_id, "whatsapp.session", res)
         return {
             "data": WhatsAppSessionStatus(**res),
             "message": "WhatsApp session started",
@@ -438,6 +634,17 @@ async def logout_whatsapp_session(
     try:
         resolved_session = svc.resolve_session_name(user_id)
         success = await svc.logout_session(user_id, session_override=resolved_session)
+        publish_user_event(
+            user_id,
+            "whatsapp.session",
+            {
+                "session_name": resolved_session,
+                "status": "NOT_CONNECTED",
+                "connected": False,
+                "phone_number": None,
+                "push_name": None,
+            },
+        )
         # Clear whatsapp_number from profile
         try:
             db.table("profiles").update({"whatsapp_number": ""}).eq("id", user_id).execute()

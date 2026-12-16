@@ -9,10 +9,14 @@ test.describe("Phase 2B: Authenticated Dashboard Flows, Error States, Devanagari
   test("Today page: normal load, zero console errors, navigation, back/forward, and refresh", async ({ page }) => {
     let pendingApi = 0;
     const onReq = (req) => {
-      if (req.url().startsWith(BACKEND_URL)) pendingApi += 1;
+      if (req.url().startsWith(BACKEND_URL) && !req.url().includes("/api/events/stream")) {
+        pendingApi += 1;
+      }
     };
     const onDone = (req) => {
-      if (req.url().startsWith(BACKEND_URL)) pendingApi = Math.max(0, pendingApi - 1);
+      if (req.url().startsWith(BACKEND_URL) && !req.url().includes("/api/events/stream")) {
+        pendingApi = Math.max(0, pendingApi - 1);
+      }
     };
     page.on("request", onReq);
     page.on("requestfinished", onDone);
