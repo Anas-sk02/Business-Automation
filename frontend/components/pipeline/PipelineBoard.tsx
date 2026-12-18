@@ -21,6 +21,13 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { PipelineColumn } from "./PipelineColumn";
 import { api, ApiClientError } from "@/lib/api";
 import type {
@@ -275,22 +282,44 @@ export function PipelineBoard({
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4 shrink-0">
         <div className="flex items-center gap-3">
           {/* Campaign Selector Filter */}
-          <div className="flex items-center gap-2">
-            <Filter className="h-4 w-4 text-muted-foreground" />
-            <select
-              value={selectedCampaignId || ""}
-              onChange={(e) => onCampaignChange(e.target.value ? e.target.value : undefined)}
-              className="h-10 sm:h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs font-medium text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          <Select
+            value={selectedCampaignId || "__all__"}
+            items={[
+              { value: "__all__", label: "All Campaigns" },
+              ...campaigns.map((camp) => ({ value: camp.id, label: camp.name })),
+            ]}
+            onValueChange={(val) => {
+              if (!val || val === "__all__") {
+                onCampaignChange(undefined);
+              } else {
+                onCampaignChange(val);
+              }
+            }}
+          >
+            <SelectTrigger
+              size="sm"
               aria-label="Filter pipeline by campaign"
+              className={`min-w-44 max-w-64 font-medium ${
+                selectedCampaignId ? "border-primary/45 bg-primary/5" : ""
+              }`}
             >
-              <option value="">All Campaigns</option>
+              <Filter className="h-3.5 w-3.5 text-primary shrink-0" />
+              <SelectValue placeholder="All Campaigns" />
+            </SelectTrigger>
+            <SelectContent className="min-w-56">
+              <SelectItem value="__all__">
+                <span className="font-medium">All Campaigns</span>
+                <span className="text-[11px] text-muted-foreground">
+                  Show leads across every campaign
+                </span>
+              </SelectItem>
               {campaigns.map((camp) => (
-                <option key={camp.id} value={camp.id}>
-                  {camp.name}
-                </option>
+                <SelectItem key={camp.id} value={camp.id}>
+                  <span className="truncate">{camp.name}</span>
+                </SelectItem>
               ))}
-            </select>
-          </div>
+            </SelectContent>
+          </Select>
 
           {/* Active Leads Counter */}
           <span className="text-xs text-muted-foreground font-medium">

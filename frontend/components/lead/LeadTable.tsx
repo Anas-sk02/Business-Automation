@@ -17,6 +17,8 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  SlidersHorizontal,
+  Target,
 } from "lucide-react";
 
 import { api, ApiClientError } from "@/lib/api";
@@ -24,6 +26,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Lead, PaginatedEnvelope, PipelineStage } from "@/types";
 
 export type StageTone = "neutral" | "petrol" | "good" | "closed";
@@ -496,69 +505,166 @@ export function LeadTable({
         {/* Filter Controls Row */}
         <div className="flex flex-wrap items-center gap-2">
           {/* Stage Filter */}
-          <select
+          <Select
             value={stageFilter}
-            onChange={(e) => {
-              setStageFilter(e.target.value);
+            items={[
+              { value: "all", label: "All stages" },
+              ...CANONICAL_STAGES.map((s) => ({ value: s.id, label: s.label })),
+            ]}
+            onValueChange={(val) => {
+              if (!val) return;
+              setStageFilter(val);
               setPage(1);
             }}
-            aria-label="Filter by stage"
-            className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <option value="all">All stages</option>
-            {CANONICAL_STAGES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              size="sm"
+              aria-label="Filter by stage"
+              className={`min-w-32 ${stageFilter !== "all" ? "border-primary/45 bg-primary/5" : ""}`}
+            >
+              {stageFilter !== "all" ? (
+                <span className={`h-2 w-2 rounded-full shrink-0 ${getStageChipInfo(stageFilter).dotClass}`} />
+              ) : (
+                <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              )}
+              <SelectValue placeholder="All stages" />
+            </SelectTrigger>
+            <SelectContent className="min-w-52">
+              <SelectItem value="all">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-muted-foreground/40 shrink-0" />
+                  <span>All stages</span>
+                </div>
+              </SelectItem>
+              {CANONICAL_STAGES.map((s) => {
+                const chip = getStageChipInfo(s.id);
+                return (
+                  <SelectItem key={s.id} value={s.id}>
+                    <div className="flex items-center gap-2">
+                      <span className={`h-2 w-2 rounded-full shrink-0 ${chip.dotClass}`} />
+                      <span>{s.label}</span>
+                    </div>
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
 
           {/* Website Filter */}
-          <select
+          <Select
             value={websiteFilter}
-            onChange={(e) => {
-              setWebsiteFilter(e.target.value);
+            items={[
+              { value: "all", label: "Website: All" },
+              { value: "has_website", label: "Has website" },
+              { value: "no_website", label: "No website" },
+            ]}
+            onValueChange={(val) => {
+              if (!val) return;
+              setWebsiteFilter(val);
               setPage(1);
             }}
-            aria-label="Filter by website status"
-            className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <option value="all">Website: All</option>
-            <option value="has_website">Has website</option>
-            <option value="no_website">No website</option>
-          </select>
+            <SelectTrigger
+              size="sm"
+              aria-label="Filter by website status"
+              className={`min-w-32 ${websiteFilter !== "all" ? "border-primary/45 bg-primary/5" : ""}`}
+            >
+              <Globe className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Website: All" />
+            </SelectTrigger>
+            <SelectContent className="min-w-44">
+              <SelectItem value="all">Website: All</SelectItem>
+              <SelectItem value="has_website">Has website</SelectItem>
+              <SelectItem value="no_website">No website</SelectItem>
+            </SelectContent>
+          </Select>
 
           {/* Phone & Reachability Filter */}
-          <select
+          <Select
             value={phoneFilter}
-            onChange={(e) => {
-              setPhoneFilter(e.target.value);
+            items={[
+              { value: "reachable", label: "WhatsApp reachable only" },
+              { value: "verified", label: "WhatsApp verified only" },
+              { value: "all", label: "All (incl. landlines & no-phone)" },
+              { value: "has_phone", label: "Has any phone" },
+              { value: "no_phone", label: "No phone" },
+            ]}
+            onValueChange={(val) => {
+              if (!val) return;
+              setPhoneFilter(val);
               setPage(1);
             }}
-            aria-label="Filter by phone and WhatsApp status"
-            className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <option value="reachable">WhatsApp reachable only</option>
-            <option value="verified">WhatsApp verified only</option>
-            <option value="all">All (incl. landlines & no-phone)</option>
-            <option value="has_phone">Has any phone</option>
-            <option value="no_phone">No phone</option>
-          </select>
+            <SelectTrigger
+              size="sm"
+              aria-label="Filter by phone and WhatsApp status"
+              className={`min-w-44 max-w-64 ${phoneFilter !== "reachable" ? "border-primary/45 bg-primary/5" : ""}`}
+            >
+              <Phone className="h-3.5 w-3.5 text-primary shrink-0" />
+              <SelectValue placeholder="WhatsApp reachable only" />
+            </SelectTrigger>
+            <SelectContent className="min-w-72">
+              <SelectItem value="reachable">
+                <span className="font-medium">WhatsApp reachable only</span>
+                <span className="text-[11px] text-muted-foreground">
+                  Excludes landlines &amp; unverified invalid numbers
+                </span>
+              </SelectItem>
+              <SelectItem value="verified">
+                <span className="font-medium">WhatsApp verified only</span>
+                <span className="text-[11px] text-muted-foreground">
+                  Confirmed active on WhatsApp via check-exists
+                </span>
+              </SelectItem>
+              <SelectItem value="all">
+                <span className="font-medium">All (incl. landlines &amp; no-phone)</span>
+                <span className="text-[11px] text-muted-foreground">
+                  Show every discovered business regardless of phone
+                </span>
+              </SelectItem>
+              <SelectItem value="has_phone">Has any phone</SelectItem>
+              <SelectItem value="no_phone">No phone</SelectItem>
+            </SelectContent>
+          </Select>
 
           {/* Fit Score Filter */}
-          <select
+          <Select
             value={scoreFilter}
-            onChange={(e) => {
-              setScoreFilter(e.target.value);
+            items={[
+              { value: "all", label: "Score: All" },
+              { value: "qualified", label: "Qualified (60+)" },
+              { value: "under_60", label: "Under 60" },
+            ]}
+            onValueChange={(val) => {
+              if (!val) return;
+              setScoreFilter(val);
               setPage(1);
             }}
-            aria-label="Filter by fit score"
-            className="h-8 rounded-md border border-input bg-card px-2.5 py-1 text-xs text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
-            <option value="all">Score: All</option>
-            <option value="qualified">Qualified (60+)</option>
-            <option value="under_60">Under 60</option>
-          </select>
+            <SelectTrigger
+              size="sm"
+              aria-label="Filter by fit score"
+              className={`min-w-28 ${scoreFilter !== "all" ? "border-primary/45 bg-primary/5" : ""}`}
+            >
+              <Target className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              <SelectValue placeholder="Score: All" />
+            </SelectTrigger>
+            <SelectContent className="min-w-44">
+              <SelectItem value="all">Score: All</SelectItem>
+              <SelectItem value="qualified">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-good shrink-0" />
+                  <span>Qualified (60+)</span>
+                </div>
+              </SelectItem>
+              <SelectItem value="under_60">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-muted-foreground/60 shrink-0" />
+                  <span>Under 60</span>
+                </div>
+              </SelectItem>
+            </SelectContent>
+          </Select>
 
           {/* Clear Filters Button */}
           {hasActiveFilters && (
@@ -936,18 +1042,30 @@ export function LeadTable({
           {/* Rows per page selector (25, 50 per UI-UX.md Section 5.5) */}
           <div className="flex items-center gap-1.5">
             <span>Rows:</span>
-            <select
-              value={pageSize}
-              onChange={(e) => {
-                setPageSize(Number(e.target.value));
+            <Select
+              value={String(pageSize)}
+              items={[
+                { value: "25", label: "25" },
+                { value: "50", label: "50" },
+              ]}
+              onValueChange={(val) => {
+                if (!val) return;
+                setPageSize(Number(val));
                 setPage(1);
               }}
-              aria-label="Rows per page"
-              className="h-7 rounded border border-input bg-background px-1.5 text-xs text-foreground focus-visible:outline-none"
             >
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-            </select>
+              <SelectTrigger
+                size="xs"
+                aria-label="Rows per page"
+                className="min-w-16 tabular-nums"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent side="top" align="end" className="min-w-20">
+                <SelectItem value="25">25</SelectItem>
+                <SelectItem value="50">50</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Page Previous / Next Navigation */}

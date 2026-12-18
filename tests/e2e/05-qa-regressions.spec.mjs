@@ -233,8 +233,10 @@ test.describe("Phase 7 Regression Suite", () => {
     const monitors = attachRuntimeMonitors(page);
 
     await page.goto("/campaigns/new", { waitUntil: "domcontentloaded" });
-    const firstOptionText = await page.locator("#camp-industry option").first().innerText();
+    await page.click("#camp-industry");
+    const firstOptionText = await page.locator('[role="option"]').first().innerText();
     expect(firstOptionText).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+    await page.keyboard.press("Escape");
 
     await page.goto("/leads/c0021c26-432f-426b-9623-9b6a52498157", { waitUntil: "domcontentloaded" });
     await expect(page.locator("header")).toContainText("Lead details");
@@ -511,11 +513,13 @@ test.describe("Phase 7 Regression Suite", () => {
     await expect(leadsSection).not.toContainText("Apex Medical Clinic");
 
     // Switching filter to 'All (incl. landlines & no-phone)' reveals Landline badge
-    await page.locator('select[aria-label="Filter by phone and WhatsApp status"]').selectOption("all");
+    await page.locator('[aria-label="Filter by phone and WhatsApp status"]').click();
+    await page.locator('[role="option"]', { hasText: "All (incl. landlines & no-phone)" }).click();
     await expect(leadsSection).toContainText("Landline");
 
     // Switching back hides landlines again
-    await page.locator('select[aria-label="Filter by phone and WhatsApp status"]').selectOption("reachable");
+    await page.locator('[aria-label="Filter by phone and WhatsApp status"]').click();
+    await page.locator('[role="option"]', { hasText: "WhatsApp reachable only" }).click();
     await expect(leadsSection).not.toContainText("Landline");
 
     // Verify WhatsApp button exists in campaign actions
@@ -598,14 +602,17 @@ test.describe("Phase 7 Regression Suite", () => {
     await page.fill("#camp-name", "Nagpur Festival Banners Campaign");
     await page.fill("#camp-location", "Nagpur");
 
-    await page.selectOption("#camp-service", "custom_outreach");
+    await page.click("#camp-service");
+    await page.locator('[role="option"]', { hasText: "Custom Service / Direct Question" }).click();
     await expect(page.locator("#camp-custom-service")).toBeVisible();
 
-    await page.selectOption("#camp-service", "creative_design");
+    await page.click("#camp-service");
+    await page.locator('[role="option"]', { hasText: "Banners, Posters & Graphic Design" }).click();
     await expect(page.locator("#camp-custom-service")).toHaveCount(0);
     await expect(page.locator("main")).toContainText("Pitch festive banners, offer flyers, social creatives, and branding kits.");
 
-    await page.selectOption("#camp-outreach-tone", "friendly_hinglish");
+    await page.click("#camp-outreach-tone");
+    await page.locator('[role="option"]', { hasText: "Friendly Hinglish" }).click();
     await page.fill("#camp-custom-pitch", "Ask if they want 8 festival poster banners monthly");
 
     const socialCheckbox = page.locator("label", { hasText: "No social media profiles linked" }).locator('[data-slot="checkbox"]');

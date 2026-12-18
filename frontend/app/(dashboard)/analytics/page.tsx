@@ -11,6 +11,13 @@ import type {
 } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { FunnelChart } from "@/components/analytics/FunnelChart";
 import { OutreachMetrics } from "@/components/analytics/OutreachMetrics";
 import { CostBreakdown, formatInr } from "@/components/analytics/CostBreakdown";
@@ -24,6 +31,7 @@ import {
   AlertCircle,
   RefreshCw,
   ArrowRight,
+  FolderKanban,
 } from "lucide-react";
 
 type DateRangePreset = "all_time" | "last_30_days" | "last_7_days";
@@ -170,19 +178,37 @@ export default function AnalyticsPage() {
         {/* Filter Controls */}
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Campaign Selector */}
-          <select
+          <Select
             value={selectedCampaignId}
-            onChange={(e) => setSelectedCampaignId(e.target.value)}
-            className="h-10 sm:h-9 px-3 text-xs rounded-md border border-border bg-card text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-            aria-label="Filter by campaign"
+            items={[
+              { value: "all", label: "All campaigns" },
+              ...campaigns.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+            onValueChange={(val) => {
+              if (val) setSelectedCampaignId(val);
+            }}
           >
-            <option value="all">All campaigns</option>
-            {campaigns.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger
+              aria-label="Filter by campaign"
+              className="min-w-44 max-w-64 text-xs"
+            >
+              <FolderKanban className="h-3.5 w-3.5 text-primary shrink-0" />
+              <SelectValue placeholder="All campaigns" />
+            </SelectTrigger>
+            <SelectContent align="end" className="min-w-56">
+              <SelectItem value="all">
+                <span className="font-medium">All campaigns</span>
+                <span className="text-[11px] text-muted-foreground">
+                  Combined workspace analytics
+                </span>
+              </SelectItem>
+              {campaigns.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  <span className="truncate">{c.name}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
           {/* Date Range Presets */}
           <div className="flex items-center rounded-md border border-border bg-card p-0.5 text-xs">

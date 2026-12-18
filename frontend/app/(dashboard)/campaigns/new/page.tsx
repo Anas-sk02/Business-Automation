@@ -24,12 +24,81 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
+  Bot,
+  Building2,
   CheckCircle2,
+  Globe,
+  Languages,
   Loader2,
+  MapPin,
+  Megaphone,
+  Palette,
+  Share2,
+  Sparkles,
+  Star,
+  Video,
 } from "lucide-react";
+
+const RATING_OPTIONS = [
+  { value: "0", label: "Any rating (0.0+)", hint: "Include all rated & new listings" },
+  { value: "3", label: "3.0 stars and above", hint: "Filter out poorly rated listings" },
+  { value: "3.5", label: "3.5 stars and above", hint: "Established local businesses" },
+  { value: "4", label: "4.0 stars and above", hint: "Strong reputation businesses" },
+  { value: "4.5", label: "4.5 stars and above", hint: "Top-rated local leaders" },
+] as const;
+
+const INDUSTRY_GROUPS: Array<{ label: string; ids: string[] }> = [
+  { label: "Education & Healthcare", ids: ["coaching_institutes", "schools", "clinics", "pharmacies"] },
+  { label: "Food, Hospitality & Wellness", ids: ["restaurants", "hotels", "gyms", "salons"] },
+  { label: "Retail & Trade", ids: ["electronics", "clothing", "supermarkets", "auto_dealers", "manufacturers"] },
+  { label: "Professional Services & Custom", ids: ["real_estate", "repair_services", "legal_consulting", "photography", "finance_insurance", "custom"] },
+];
+
+function getPlaybookIcon(id: ServiceCategory) {
+  switch (id) {
+    case "website_build":
+      return <Globe className="h-4 w-4 text-primary shrink-0" />;
+    case "performance_ads":
+      return <Megaphone className="h-4 w-4 text-primary shrink-0" />;
+    case "creative_design":
+      return <Palette className="h-4 w-4 text-primary shrink-0" />;
+    case "video_reels":
+      return <Video className="h-4 w-4 text-primary shrink-0" />;
+    case "social_media":
+      return <Share2 className="h-4 w-4 text-primary shrink-0" />;
+    case "gmb_growth":
+      return <MapPin className="h-4 w-4 text-primary shrink-0" />;
+    case "automation_chatbot":
+      return <Bot className="h-4 w-4 text-primary shrink-0" />;
+    case "custom_outreach":
+    default:
+      return <Sparkles className="h-4 w-4 text-primary shrink-0" />;
+  }
+}
+
+function getToneBadgeText(tone: OutreachTone): string {
+  switch (tone) {
+    case "friendly_hinglish":
+      return "Hinglish";
+    case "hindi":
+      return "Hindi";
+    case "conversational_english":
+    default:
+      return "English";
+  }
+}
 
 export default function NewCampaignPage() {
   const router = useRouter();
@@ -267,18 +336,36 @@ export default function NewCampaignPage() {
             <Label htmlFor="camp-industry">
               Industry <span className="text-problem">*</span>
             </Label>
-            <select
-              id="camp-industry"
+            <Select
               value={selectedIndustryId}
-              onChange={(e) => handleIndustryChange(e.target.value)}
-              className="w-full h-10 sm:h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
+              items={INDUSTRY_TEMPLATES.map((t) => ({ value: t.id, label: t.label }))}
+              onValueChange={(val) => {
+                if (val) handleIndustryChange(val);
+              }}
             >
-              {INDUSTRY_TEMPLATES.map((t) => (
-                <option key={t.id} value={t.id} className="bg-card text-foreground">
-                  {t.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="camp-industry" className="w-full">
+                <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Choose industry..." />
+              </SelectTrigger>
+              <SelectContent className="w-(--anchor-width) min-w-72">
+                {INDUSTRY_GROUPS.map((group) => {
+                  const groupItems = group.ids
+                    .map((id) => INDUSTRY_TEMPLATES.find((t) => t.id === id))
+                    .filter((t): t is NonNullable<typeof t> => Boolean(t));
+                  if (groupItems.length === 0) return null;
+                  return (
+                    <SelectGroup key={group.label}>
+                      <SelectLabel>{group.label}</SelectLabel>
+                      {groupItems.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.label}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  );
+                })}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1.5">
@@ -349,18 +436,26 @@ export default function NewCampaignPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="camp-min-rating">Minimum Google rating (Optional)</Label>
-            <select
-              id="camp-min-rating"
-              value={minRating}
-              onChange={(e) => setMinRating(parseFloat(e.target.value))}
-              className="w-full h-10 sm:h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
+            <Select
+              value={String(minRating)}
+              items={RATING_OPTIONS.map((r) => ({ value: r.value, label: r.label }))}
+              onValueChange={(val) => {
+                if (val !== null) setMinRating(parseFloat(val));
+              }}
             >
-              <option value="0.0" className="bg-card text-foreground">Any rating (0.0+)</option>
-              <option value="3.0" className="bg-card text-foreground">3.0 stars and above</option>
-              <option value="3.5" className="bg-card text-foreground">3.5 stars and above</option>
-              <option value="4.0" className="bg-card text-foreground">4.0 stars and above</option>
-              <option value="4.5" className="bg-card text-foreground">4.5 stars and above</option>
-            </select>
+              <SelectTrigger id="camp-min-rating" className="w-full">
+                <Star className="h-4 w-4 text-amber-500 shrink-0" />
+                <SelectValue placeholder="Any rating (0.0+)" />
+              </SelectTrigger>
+              <SelectContent className="w-(--anchor-width) min-w-64">
+                {RATING_OPTIONS.map((r) => (
+                  <SelectItem key={r.value} value={r.value}>
+                    <span className="font-medium text-foreground">{r.label}</span>
+                    <span className="text-[11px] text-muted-foreground">{r.hint}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </section>
@@ -379,24 +474,38 @@ export default function NewCampaignPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="camp-service">Service playbook</Label>
-            <select
-              id="camp-service"
+            <Select
               value={serviceCategory}
-              onChange={(e) => {
-                const nextCat = e.target.value as ServiceCategory;
+              items={SERVICE_PLAYBOOKS.map((p) => ({ value: p.id, label: p.label }))}
+              onValueChange={(val) => {
+                if (!val) return;
+                const nextCat = val as ServiceCategory;
                 const playbook = getServicePlaybook(nextCat);
                 setServiceCategory(nextCat);
                 setServiceOffered(playbook.serviceOffered);
                 setSelectedSignals(playbook.defaultSignals);
               }}
-              className="w-full h-10 sm:h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
             >
-              {SERVICE_PLAYBOOKS.map((p) => (
-                <option key={p.id} value={p.id} className="bg-card text-foreground">
-                  {p.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="camp-service" className="w-full">
+                {getPlaybookIcon(serviceCategory)}
+                <SelectValue placeholder="Choose service playbook..." />
+              </SelectTrigger>
+              <SelectContent className="w-(--anchor-width) min-w-80">
+                {SERVICE_PLAYBOOKS.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    <div className="flex items-start gap-2.5">
+                      <div className="mt-0.5">{getPlaybookIcon(p.id)}</div>
+                      <div className="flex flex-col gap-0.5 min-w-0">
+                        <span className="font-medium text-foreground">{p.label}</span>
+                        <span className="text-[11px] text-muted-foreground whitespace-normal leading-snug">
+                          {p.description}
+                        </span>
+                      </div>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="text-[11px] text-muted-foreground">
               {getServicePlaybook(serviceCategory).description}
             </p>
@@ -404,18 +513,35 @@ export default function NewCampaignPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="camp-outreach-tone">Outreach language &amp; tone</Label>
-            <select
-              id="camp-outreach-tone"
+            <Select
               value={outreachTone}
-              onChange={(e) => setOutreachTone(e.target.value as OutreachTone)}
-              className="w-full h-10 sm:h-9 rounded-md border border-input bg-card px-3 py-1 text-sm shadow-2xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring text-foreground"
+              items={OUTREACH_TONES.map((t) => ({ value: t.id, label: t.label }))}
+              onValueChange={(val) => {
+                if (val) setOutreachTone(val as OutreachTone);
+              }}
             >
-              {OUTREACH_TONES.map((t) => (
-                <option key={t.id} value={t.id} className="bg-card text-foreground">
-                  {t.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="camp-outreach-tone" className="w-full">
+                <Languages className="h-4 w-4 text-primary shrink-0" />
+                <SelectValue placeholder="Select tone..." />
+              </SelectTrigger>
+              <SelectContent className="w-(--anchor-width) min-w-80">
+                {OUTREACH_TONES.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    <div className="flex flex-col gap-1 min-w-0 w-full">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-foreground">{t.label}</span>
+                        <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                          {getToneBadgeText(t.id)}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-muted-foreground whitespace-normal leading-snug line-clamp-2">
+                        {t.preview}
+                      </span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="text-[11px] text-muted-foreground truncate">
               Sample: {OUTREACH_TONES.find((t) => t.id === outreachTone)?.preview}
             </p>

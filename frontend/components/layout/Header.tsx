@@ -26,6 +26,7 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Info,
 } from "lucide-react";
 import type {
@@ -484,7 +485,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
         {/* User Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="inline-flex items-center justify-center sm:justify-start gap-2 h-10 min-w-10 sm:h-8 sm:min-w-0 px-2 sm:pl-2 sm:pr-2.5 rounded-md text-xs font-medium hover:bg-muted/50 transition-colors"
+            className="group inline-flex items-center justify-center sm:justify-start gap-2 h-10 min-w-10 sm:h-8 sm:min-w-0 px-2 sm:pl-2 sm:pr-2 rounded-lg border border-transparent hover:border-border/70 text-xs font-medium hover:bg-muted/50 data-popup-open:border-primary/40 data-popup-open:bg-muted/50 transition-all"
           >
             <div className="w-5 h-5 rounded-full bg-secondary text-primary flex items-center justify-center font-bold text-[10px]">
               {userInitial}
@@ -492,8 +493,9 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
             <span className="max-w-[120px] truncate hidden sm:inline">
               {displayName}
             </span>
+            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground hidden sm:inline transition-transform duration-200 group-data-popup-open:rotate-180" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuGroup>
               <DropdownMenuLabel className="font-normal">
                 <div className="flex flex-col space-y-1">

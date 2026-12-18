@@ -37,6 +37,15 @@ const STAGE_LABELS: Record<ManualPipelineStage, string> = {
   not_interested: "Not interested",
 };
 
+const STAGE_DOT_CLASS: Record<ManualPipelineStage, string> = {
+  meeting_scheduled: "bg-primary",
+  proposal_sent: "bg-primary",
+  negotiation: "bg-amber-500",
+  won: "bg-good",
+  closed_lost: "bg-problem/80",
+  not_interested: "bg-muted-foreground/60",
+};
+
 export function PipelineCard({
   lead,
   onMoveToStage,
@@ -99,13 +108,13 @@ export function PipelineCard({
         {!isOptedOut && (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="h-10 w-10 sm:h-6 sm:w-6 -mr-2 sm:mr-0 inline-flex items-center justify-center rounded-sm text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="h-10 w-10 sm:h-6 sm:w-6 -mr-2 sm:mr-0 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted data-popup-open:bg-muted data-popup-open:text-foreground transition-colors"
               title="Move to stage"
               aria-label={`Move ${lead.business_name} to stage`}
             >
               <MoreVertical className="h-3.5 w-3.5" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48 text-xs">
+            <DropdownMenuContent align="end" className="w-52 text-xs">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="text-xs font-semibold">
                   Move to stage
@@ -118,10 +127,15 @@ export function PipelineCard({
                       key={targetStage}
                       disabled={isCurrent}
                       onClick={() => onMoveToStage(lead.id, targetStage)}
-                      className="cursor-pointer text-xs flex items-center justify-between"
+                      className={`text-xs flex items-center justify-between ${
+                        isCurrent ? "bg-primary/10 text-primary font-medium opacity-100!" : ""
+                      }`}
                     >
-                      <span>{STAGE_LABELS[targetStage]}</span>
-                      {isCurrent && <CheckCircle2 className="h-3 w-3 text-primary" />}
+                      <div className="flex items-center gap-2">
+                        <span className={`h-2 w-2 rounded-full shrink-0 ${STAGE_DOT_CLASS[targetStage]}`} />
+                        <span>{STAGE_LABELS[targetStage]}</span>
+                      </div>
+                      {isCurrent && <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
                     </DropdownMenuItem>
                   );
                 })}

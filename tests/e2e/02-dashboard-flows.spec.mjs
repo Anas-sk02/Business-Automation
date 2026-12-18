@@ -230,7 +230,8 @@ test.describe("Phase 2B: Authenticated Dashboard Flows, Error States, Devanagari
     await expect(page.locator("text=Target leads must be between 1 and 500.")).toBeVisible();
 
     // Industry dropdown switching updates keywords & summary
-    await page.selectOption("#camp-industry", "clinics");
+    await page.click("#camp-industry");
+    await page.locator('[role="option"]', { hasText: "Clinics / Hospitals / Doctors" }).click();
     await expect(page.locator("text=We will check: online appointment booking")).toBeVisible();
 
     // Budget 0 warning visible

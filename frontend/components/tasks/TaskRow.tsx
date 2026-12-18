@@ -183,13 +183,13 @@ export function TaskRow({
         {!isCompleted && (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="h-10 w-10 sm:h-7 sm:w-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
+              className="h-10 w-10 sm:h-7 sm:w-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted data-popup-open:bg-muted data-popup-open:text-foreground transition-colors"
               title="Snooze task"
               aria-label={`Snooze task '${task.title}'`}
             >
               <MoreVertical className="h-3.5 w-3.5" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40 text-xs">
+            <DropdownMenuContent align="end" className="w-52 text-xs">
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="text-xs font-semibold">
                   Snooze task
@@ -197,21 +197,33 @@ export function TaskRow({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onClick={() => onSnooze(task.id, "later_today")}
-                  className="cursor-pointer text-xs"
+                  className="text-xs flex items-center justify-between"
                 >
-                  Later today (+4h)
+                  <span className="flex items-center gap-2">
+                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                    Later today
+                  </span>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">+4h</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => onSnooze(task.id, "tomorrow")}
-                  className="cursor-pointer text-xs"
+                  className="text-xs flex items-center justify-between"
                 >
-                  Tomorrow (9:00 AM)
+                  <span className="flex items-center gap-2">
+                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                    Tomorrow
+                  </span>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">9:00 AM</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => onSnooze(task.id, "next_week")}
-                  className="cursor-pointer text-xs"
+                  className="text-xs flex items-center justify-between"
                 >
-                  Next week (+7d)
+                  <span className="flex items-center gap-2">
+                    <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                    Next week
+                  </span>
+                  <span className="text-[11px] text-muted-foreground tabular-nums">+7d</span>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
