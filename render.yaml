@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: signalforge-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: DISCOVERY_PROVIDER
+        value: geoapify
+      - key: GEOAPIFY_API_KEY
+        sync: false
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false
+      - key: AI_PROVIDER
+        value: gemini
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: gemini-2.5-flash
+      - key: WHATSAPP_PROVIDER
+        value: waha
+      - key: WAHA_BASE_URL
+        sync: false
+      - key: WAHA_API_KEY
+        sync: false
+      - key: WAHA_MULTI_SESSION
+        value: "true"
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: DAILY_SEND_LIMIT
+        value: "50"
+      - key: QUIET_HOURS_START
+        value: "21:00"
+      - key: QUIET_HOURS_END
+        value: "09:00"
+      - key: CORS_ORIGINS
+        sync: false
