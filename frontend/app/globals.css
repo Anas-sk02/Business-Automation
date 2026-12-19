@@ -288,12 +288,19 @@ h1, h2, h3, h4, h5, h6, .font-head {
 }
 
 .glass {
-  background: rgba(255, 255, 255, 0.93);
-  backdrop-filter: blur(17px);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.85);
   border-radius: 17px;
   box-shadow: 0 18px 45px rgba(24, 72, 45, 0.16);
   animation: float 6s ease-in-out infinite;
+}
+
+@media (max-width: 767px), (prefers-reduced-motion: reduce) {
+  .glass {
+    backdrop-filter: none;
+    animation: none;
+  }
 }
 
 .radial-gauge {

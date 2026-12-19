@@ -197,12 +197,25 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
 
     window.addEventListener("sf:api-activity", handleActivity);
     window.addEventListener("load", handleActivity);
+
+    const supabase = createClient();
+    const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        cancelled = true;
+        if (retryTimer) clearTimeout(retryTimer);
+        if (activeController) activeController.abort();
+        activeController = null;
+        setConnectionState("offline");
+      }
+    });
+
     scheduleAfterIdle();
 
     return () => {
       cancelled = true;
       window.removeEventListener("sf:api-activity", handleActivity);
       window.removeEventListener("load", handleActivity);
+      authListener?.subscription?.unsubscribe();
       if (retryTimer) clearTimeout(retryTimer);
       if (activeController) activeController.abort();
     };

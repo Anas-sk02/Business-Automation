@@ -64,7 +64,7 @@ export function PipelineColumn({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`flex flex-col h-full rounded-xl border transition-all duration-150 min-w-[280px] max-w-[320px] w-full shrink-0 shadow-2xs ${
+      className={`flex flex-col h-full rounded-xl border transition-colors duration-150 min-w-[272px] w-[82vw] max-w-[320px] sm:w-72 shrink-0 shadow-2xs ${
         isClosedRail ? "bg-muted/85 border-border" : "bg-muted/65 border-border"
       } ${
         isOver && isAllowedManualDrop

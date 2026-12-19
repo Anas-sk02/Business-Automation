@@ -518,12 +518,12 @@ function CampaignDetailContent({
         </div>
 
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <div className="flex items-center gap-3 min-w-0 max-w-full">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground break-words [overflow-wrap:anywhere]">
               {campaign.name}
             </h1>
             <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${statusBadge.badgeClass}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border shrink-0 ${statusBadge.badgeClass}`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dotClass}`} />
               {statusBadge.label}
@@ -684,8 +684,8 @@ function CampaignDetailContent({
 
       {/* Progress Strip per UI-UX.md Section 6.5 */}
       <section className="p-4 rounded-md bg-card border border-border">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 divide-y md:divide-y-0 md:divide-x divide-border">
-          <div className="space-y-1">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-0 md:divide-x divide-border">
+          <div className="space-y-1 md:pr-4">
             <span className="text-xs font-medium text-muted-foreground">
               Discovery
             </span>
@@ -697,7 +697,7 @@ function CampaignDetailContent({
             </div>
           </div>
 
-          <div className="space-y-1 pt-3 md:pt-0 md:pl-4">
+          <div className="space-y-1 md:px-4">
             <span className="text-xs font-medium text-muted-foreground">
               Audit
             </span>
@@ -709,7 +709,7 @@ function CampaignDetailContent({
             </div>
           </div>
 
-          <div className="space-y-1 pt-3 md:pt-0 md:pl-4">
+          <div className="space-y-1 pt-3 border-t border-border md:border-t-0 md:pt-0 md:px-4">
             <span className="text-xs font-medium text-muted-foreground">
               Analysis
             </span>
@@ -721,7 +721,7 @@ function CampaignDetailContent({
             </div>
           </div>
 
-          <div className="space-y-1 pt-3 md:pt-0 md:pl-4">
+          <div className="space-y-1 pt-3 border-t border-border md:border-t-0 md:pt-0 md:pl-4">
             <span className="text-xs font-medium text-muted-foreground">
               Drafts
             </span>

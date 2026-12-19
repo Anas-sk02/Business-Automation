@@ -32,10 +32,14 @@ export default function SettingsPage() {
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex border-b border-border" role="tablist" aria-label="Settings sections">
+      <div
+        className="flex overflow-x-auto gap-5 sm:gap-6 border-b border-border"
+        role="tablist"
+        aria-label="Settings sections"
+      >
         <button
           onClick={() => setActiveTab("profile")}
-          className={`flex items-center gap-2 pb-3 px-1 text-sm font-medium border-b-2 transition-colors ${
+          className={`flex items-center gap-2 pb-3 min-h-11 px-1 text-sm font-medium border-b-2 whitespace-nowrap shrink-0 transition-colors ${
             activeTab === "profile"
               ? "border-primary text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground"
@@ -43,13 +47,13 @@ export default function SettingsPage() {
           aria-selected={activeTab === "profile"}
           role="tab"
         >
-          <User className="w-4 h-4" />
+          <User className="w-4 h-4 shrink-0" />
           <span>Profile</span>
         </button>
 
         <button
           onClick={() => setActiveTab("whatsapp")}
-          className={`flex items-center gap-2 pb-3 px-1 ml-6 text-sm font-medium border-b-2 transition-colors ${
+          className={`flex items-center gap-2 pb-3 min-h-11 px-1 text-sm font-medium border-b-2 whitespace-nowrap shrink-0 transition-colors ${
             activeTab === "whatsapp"
               ? "border-primary text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground"
@@ -57,13 +61,13 @@ export default function SettingsPage() {
           aria-selected={activeTab === "whatsapp"}
           role="tab"
         >
-          <Smartphone className="w-4 h-4" />
+          <Smartphone className="w-4 h-4 shrink-0" />
           <span>WhatsApp Connection</span>
         </button>
 
         <button
           onClick={() => setActiveTab("suppression")}
-          className={`flex items-center gap-2 pb-3 px-1 ml-6 text-sm font-medium border-b-2 transition-colors ${
+          className={`flex items-center gap-2 pb-3 min-h-11 px-1 text-sm font-medium border-b-2 whitespace-nowrap shrink-0 transition-colors ${
             activeTab === "suppression"
               ? "border-primary text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground"
@@ -71,7 +75,7 @@ export default function SettingsPage() {
           aria-selected={activeTab === "suppression"}
           role="tab"
         >
-          <ShieldAlert className="w-4 h-4" />
+          <ShieldAlert className="w-4 h-4 shrink-0" />
           <span>Suppression safeguards</span>
         </button>
       </div>

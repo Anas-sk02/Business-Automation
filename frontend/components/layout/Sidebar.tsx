@@ -58,11 +58,12 @@ export function Sidebar({ isCollapsed = false, onNavigate }: SidebarProps) {
       <div className="flex flex-col flex-1 py-4">
         {/* Brand / Logo */}
         <div className="px-4 mb-6 flex items-center h-8">
-          <Link
-            href="/"
-            onClick={onNavigate}
-            className="flex items-center gap-2.5 text-foreground font-semibold tracking-tight text-base group"
-          >
+            <Link
+              href="/"
+              prefetch={false}
+              onClick={onNavigate}
+              className="flex items-center gap-2.5 text-foreground font-semibold tracking-tight text-base group"
+            >
             <div className="w-7 h-7 rounded-[8px] bg-gradient-to-br from-[#1ac77e] to-[#087753] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform shrink-0">
               <Sparkles className="w-3.5 h-3.5" />
             </div>
@@ -79,6 +80,7 @@ export function Sidebar({ isCollapsed = false, onNavigate }: SidebarProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 onClick={onNavigate}
                 title={isCollapsed ? item.label : undefined}
                 className={`flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors ${
@@ -104,6 +106,7 @@ export function Sidebar({ isCollapsed = false, onNavigate }: SidebarProps) {
             <Link
               key={item.href}
               href={item.href}
+              prefetch={false}
               onClick={onNavigate}
               title={isCollapsed ? item.label : undefined}
               className={`flex items-center gap-3 px-3 py-2 text-sm rounded-lg transition-colors ${

@@ -14,6 +14,7 @@ import type {
 } from "@/types";
 import {
   AlertCircle,
+  ArrowLeft,
   ExternalLink,
   Inbox as InboxIcon,
   MessageSquare,
@@ -52,6 +53,7 @@ export default function InboxPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+  const [mobileShowThread, setMobileShowThread] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [updatingStage, setUpdatingStage] = useState(false);
@@ -204,12 +206,14 @@ export default function InboxPage() {
         </div>
       )}
 
-      {/* Split Pane Layout */}
+      {/* Split Pane Layout (Master-detail switcher on mobile, side-by-side on lg+) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Pane: Search, Filters & Conversation List */}
         <section
           aria-label="WhatsApp conversations"
-          className="lg:col-span-5 xl:col-span-4 rounded-lg border border-border bg-card overflow-hidden flex flex-col"
+          className={`lg:col-span-5 xl:col-span-4 rounded-lg border border-border bg-card overflow-hidden flex-col ${
+            mobileShowThread && selectedConversation ? "hidden lg:flex" : "flex"
+          }`}
         >
           <div className="p-3.5 border-b border-border space-y-3">
             <div className="relative">
@@ -250,7 +254,7 @@ export default function InboxPage() {
             </div>
           </div>
 
-          <div className="divide-y divide-border max-h-[560px] overflow-y-auto">
+          <div className="divide-y divide-border max-h-[calc(100dvh-18rem)] lg:max-h-[560px] overflow-y-auto">
             {isLoading ? (
               <div className="p-4 space-y-3">
                 <div className="h-14 rounded bg-muted animate-pulse" />
@@ -275,7 +279,10 @@ export default function InboxPage() {
                   <button
                     key={conv.lead_id}
                     type="button"
-                    onClick={() => setSelectedLeadId(conv.lead_id)}
+                    onClick={() => {
+                      setSelectedLeadId(conv.lead_id);
+                      setMobileShowThread(true);
+                    }}
                     className={`w-full text-left p-3.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       isSelected ? "bg-secondary/70 border-l-2 border-l-primary" : ""
                     }`}
@@ -321,10 +328,22 @@ export default function InboxPage() {
         {/* Right Pane: Active Thread & Quick Stage Controls */}
         <section
           aria-label="Conversation thread"
-          className="lg:col-span-7 xl:col-span-8 rounded-lg border border-border bg-card p-5 min-h-[500px]"
+          className={`lg:col-span-7 xl:col-span-8 rounded-lg border border-border bg-card p-3.5 sm:p-5 min-h-[420px] lg:min-h-[500px] ${
+            mobileShowThread && selectedConversation ? "block" : "hidden lg:block"
+          }`}
         >
           {selectedConversation ? (
             <div className="space-y-4">
+              <div className="lg:hidden pb-2 border-b border-border/60">
+                <button
+                  type="button"
+                  onClick={() => setMobileShowThread(false)}
+                  className="inline-flex items-center gap-1.5 min-h-10 px-2 -ml-2 text-xs font-medium text-primary hover:underline"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  All conversations
+                </button>
+              </div>
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">

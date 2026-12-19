@@ -41,17 +41,6 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  // Always refresh auth token via getUser() with safe error handling
-  let user = null;
-  try {
-    const { data, error } = await supabase.auth.getUser();
-    if (!error && data) {
-      user = data.user;
-    }
-  } catch {
-    user = null;
-  }
-
   const pathname = request.nextUrl.pathname;
   const isAuthPage =
     pathname.startsWith("/login") ||
@@ -64,6 +53,32 @@ export async function middleware(request: NextRequest) {
   // Allow auth callbacks and password reset completion page without bouncing to /today
   if (isAuthCallback || isResetPasswordPage) {
     return response;
+  }
+
+  // Fast-path: if no Supabase auth cookies exist, skip remote getUser() round-trip
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+
+  if (!hasAuthCookie) {
+    if (!isAuthPage && !isLandingPage) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/login";
+      redirectUrl.searchParams.set("redirectedFrom", pathname);
+      return NextResponse.redirect(redirectUrl);
+    }
+    return response;
+  }
+
+  // Refresh auth token via getUser() when session cookies are present
+  let user = null;
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (!error && data) {
+      user = data.user;
+    }
+  } catch {
+    user = null;
   }
 
   // Unauthenticated users trying to access protected dashboard pages -> /login

@@ -111,6 +111,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [whatsappStatus, setWhatsappStatus] = useState<WhatsAppSessionStatus | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   // Determine dynamic title from pathname
   const getPageTitle = (path: string): string => {
@@ -288,34 +289,40 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
   };
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } catch {
+      // Proceed with hard redirect even if local cleanup throws
+    } finally {
+      window.location.replace("/login");
+    }
   };
 
   const displayName = userProfile?.full_name || userProfile?.email || "Account";
   const userInitial = (displayName[0] || "U").toUpperCase();
 
   return (
-    <header className="h-14 bg-card border-b border-border px-4 md:px-6 flex items-center justify-between shrink-0 select-none">
+    <header className="h-14 bg-card border-b border-border px-3 sm:px-4 md:px-6 flex items-center justify-between gap-2 shrink-0 select-none">
       {/* Left: Mobile hamburger + Page Title */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         {onMobileMenuToggle && (
           <button
             onClick={onMobileMenuToggle}
-            className="inline-flex items-center justify-center h-10 w-10 -ml-2 md:hidden text-muted-foreground hover:text-foreground rounded-md hover:bg-muted/50"
+            className="inline-flex items-center justify-center h-10 w-10 -ml-1.5 sm:-ml-2 md:hidden text-muted-foreground hover:text-foreground rounded-md hover:bg-muted/50 shrink-0"
             aria-label="Open navigation menu"
           >
             <Menu className="h-5 w-5" />
           </button>
         )}
-        <span className="text-base font-semibold text-foreground tracking-tight">
+        <span className="text-sm sm:text-base font-semibold text-foreground tracking-tight truncate">
           {getPageTitle(pathname)}
         </span>
       </div>
 
       {/* Right: Notifications popover + Status pills + Theme toggle + User dropdown menu */}
-      <div className="flex items-center gap-2 sm:gap-2.5">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {/* Live WhatsApp Session Status Pill */}
         {(() => {
           const isConnected = Boolean(whatsappStatus?.connected);
@@ -346,15 +353,26 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
             ? "bg-problem"
             : "bg-caution";
 
+          const compactLabel = isChecking
+            ? "Checking..."
+            : isConnected
+            ? "WhatsApp"
+            : isOffline
+            ? "WA Offline"
+            : isAuthError
+            ? "WA Error"
+            : "Unlinked";
+
           return (
             <Link
               href="/settings?tab=whatsapp"
               data-testid="header-whatsapp-status"
-              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold shadow-2xs hover:opacity-90 transition-opacity ${pillStyle}`}
+              className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full border text-[10px] font-bold shadow-2xs hover:opacity-90 transition-opacity shrink-0 ${pillStyle}`}
               title="Open WhatsApp connection settings"
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${dotStyle}`} aria-hidden="true" />
-              <span>{label}</span>
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotStyle}`} aria-hidden="true" />
+              <span className="sm:hidden">{compactLabel}</span>
+              <span className="hidden sm:inline">{label}</span>
             </Link>
           );
         })()}
@@ -412,7 +430,7 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
               </span>
             )}
           </div>
-          <DropdownMenuContent align="end" className="w-80 sm:w-96 p-3 space-y-2">
+          <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] max-w-96 p-3 space-y-2">
             <div className="flex justify-between items-center pb-2 border-b border-border">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-foreground">Notifications</span>
@@ -521,11 +539,12 @@ export function Header({ userProfile, onMobileMenuToggle }: HeaderProps) {
             <DropdownMenuSeparator />
 
             <DropdownMenuItem
+              disabled={isSigningOut}
               onClick={handleSignOut}
               className="text-xs text-problem focus:text-problem cursor-pointer flex items-center gap-2"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Sign out
+              {isSigningOut ? "Signing out..." : "Sign out"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

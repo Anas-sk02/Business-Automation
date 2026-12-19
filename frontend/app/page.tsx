@@ -122,7 +122,7 @@ export default function LandingPage() {
           </div>
 
           {/* Floating Glass Audit Card */}
-          <div className="glass absolute left-0 top-12 w-[215px] p-4 text-[#10251a] z-20">
+          <div className="glass absolute left-1 sm:left-0 top-6 sm:top-12 w-[172px] sm:w-[215px] p-3 sm:p-4 text-[#10251a] z-20">
             <div className="text-[10px] font-bold flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-[#087753]">
                 <Zap className="w-3 h-3 fill-current" /> Website audit
@@ -148,7 +148,7 @@ export default function LandingPage() {
           </div>
 
           {/* Floating Glass WhatsApp Chat Card */}
-          <div className="glass absolute -right-2 bottom-6 w-[235px] p-3.5 z-20" style={{ animationDelay: "-2.5s" }}>
+          <div className="glass absolute right-1 sm:-right-2 bottom-4 sm:bottom-6 w-[188px] sm:w-[235px] p-3 sm:p-3.5 z-20" style={{ animationDelay: "-2.5s" }}>
             <div className="flex items-center gap-2 border-b border-[#edf1ed] pb-2">
               <span className="w-7 h-7 rounded-full bg-[#e4f5e9] text-[#087753] flex items-center justify-center">
                 <MessageCircle className="w-3.5 h-3.5" />

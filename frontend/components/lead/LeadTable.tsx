@@ -483,13 +483,13 @@ export function LeadTable({
       {/* Filter and Search Bar per UI-UX.md Section 6.5 */}
       <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         {/* Search Input */}
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+        <div className="relative flex-1 sm:max-w-sm">
+          <Search className="absolute left-2.5 top-3 sm:top-2.5 h-4 w-4 sm:h-3.5 sm:w-3.5 text-muted-foreground" />
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by business name..."
-            className="h-8 pl-8 text-xs bg-card"
+            className="h-10 sm:h-8 pl-8 text-xs bg-card"
           />
           {searchInput && (
             <button

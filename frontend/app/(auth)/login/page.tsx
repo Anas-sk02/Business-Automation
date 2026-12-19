@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,8 +32,6 @@ function resolveCallbackError(search: string): string | null {
 }
 
 export default function LoginPage() {
-  const router = useRouter();
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -86,8 +83,7 @@ export default function LoginPage() {
       }
 
       const targetRedirect = resolveRedirectTarget(window.location.search);
-      router.push(targetRedirect);
-      router.refresh();
+      window.location.replace(targetRedirect);
     } catch {
       setErrorMsg("An unexpected connection error occurred. Please try again.");
       setIsLoading(false);

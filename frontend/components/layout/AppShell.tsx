@@ -25,27 +25,32 @@ export function AppShell({ children }: AppShellProps) {
     async function loadProfile() {
       const supabase = createClient();
       try {
-        // Initial fast populate from local session to prevent UI flash
-        const { data: userData } = await supabase.auth.getUser();
-        if (isMounted && userData?.user) {
+        // Read local session immediately (no network hop) and fetch backend profile in parallel
+        const [sessionRes, meRes] = await Promise.allSettled([
+          supabase.auth.getSession(),
+          api.get<ResponseEnvelope<UserProfile>>("/api/auth/me"),
+        ]);
+
+        if (isMounted && meRes.status === "fulfilled" && meRes.value?.data) {
+          setUserProfile(meRes.value.data);
+          return;
+        }
+
+        const sessionUser =
+          sessionRes.status === "fulfilled" ? sessionRes.value?.data?.session?.user : null;
+        if (isMounted && sessionUser) {
           setUserProfile({
-            id: userData.user.id,
-            email: userData.user.email || "",
-            full_name: (userData.user.user_metadata?.full_name as string) || null,
+            id: sessionUser.id,
+            email: sessionUser.email || "",
+            full_name: (sessionUser.user_metadata?.full_name as string) || null,
             company_name: null,
             whatsapp_number: null,
             service_descriptions: [],
             pricing_info: {},
             timezone: "UTC",
-            created_at: userData.user.created_at,
-            updated_at: userData.user.created_at,
+            created_at: sessionUser.created_at,
+            updated_at: sessionUser.created_at,
           });
-        }
-
-        // Sync full profile from backend API
-        const response = await api.get<ResponseEnvelope<UserProfile>>("/api/auth/me");
-        if (isMounted && response?.data) {
-          setUserProfile(response.data);
         }
       } catch {
         // Graceful error handling retaining cached/session identity
@@ -76,7 +81,7 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <RealtimeProvider>
-      <div className="flex h-screen w-full bg-background overflow-hidden">
+      <div className="flex h-dvh w-full bg-background overflow-hidden">
       {/* Desktop & Tablet Sidebar */}
       <div className="hidden md:flex shrink-0 h-full">
         <Suspense fallback={<aside className="w-56 h-full bg-card border-r border-border" />}>
@@ -101,8 +106,8 @@ export function AppShell({ children }: AppShellProps) {
             onMobileMenuToggle={() => setMobileMenuOpen(true)}
           />
         </Suspense>
-        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
-          <div className="w-full max-w-7xl mx-auto">{children}</div>
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-4 md:p-6 lg:p-8">
+          <div className="w-full max-w-7xl mx-auto min-w-0">{children}</div>
         </main>
       </div>
     </div>

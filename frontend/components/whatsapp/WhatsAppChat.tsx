@@ -490,7 +490,7 @@ export function WhatsAppChat({
       ) : null}
 
       {/* Chronological Chat Messages Display */}
-      <div className="rounded-lg border border-border bg-muted/10 p-4 min-h-[220px] max-h-[460px] overflow-y-auto space-y-3">
+      <div className="rounded-lg border border-border bg-muted/10 p-3 sm:p-4 min-h-[200px] max-h-[55dvh] sm:max-h-[460px] overflow-y-auto space-y-3">
         {messages.length === 0 ? (
           <div className="py-12 text-center space-y-2">
             <Smartphone className="mx-auto size-8 text-muted-foreground/60" />
@@ -545,7 +545,7 @@ export function WhatsAppChat({
                   )}
 
                   {/* Message Body */}
-                  <div className="whitespace-pre-wrap">{msg.message_body}</div>
+                  <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{msg.message_body}</div>
                 </div>
 
                 {/* Subtext with status and timestamp */}

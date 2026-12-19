@@ -812,7 +812,7 @@ function LeadDetailContent({
               <span className="text-muted-foreground">Website: Not listed</span>
             )}
             <span>·</span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="inline-flex flex-wrap items-center gap-1.5">
               <span>{lead.phone ? lead.phone : "Phone: Not listed"}</span>
               {lead.phone && lead.whatsapp_status === "verified" && (
                 <span className="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium bg-good-soft text-good border border-good/30">
@@ -912,11 +912,11 @@ function LeadDetailContent({
 
           {/* Tabbed Workspace */}
           <div className="space-y-4">
-            <div className="flex border-b border-border">
+            <div className="flex overflow-x-auto gap-1 border-b border-border">
               <button
                 type="button"
                 onClick={() => setActiveTab("audit")}
-                className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                className={`border-b-2 px-3 sm:px-4 py-2 min-h-11 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   activeTab === "audit"
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -927,7 +927,7 @@ function LeadDetailContent({
               <button
                 type="button"
                 onClick={() => setActiveTab("analysis")}
-                className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                className={`border-b-2 px-3 sm:px-4 py-2 min-h-11 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   activeTab === "analysis"
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -938,7 +938,7 @@ function LeadDetailContent({
               <button
                 type="button"
                 onClick={() => setActiveTab("whatsapp")}
-                className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                className={`border-b-2 px-3 sm:px-4 py-2 min-h-11 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   activeTab === "whatsapp"
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"
@@ -949,7 +949,7 @@ function LeadDetailContent({
               <button
                 type="button"
                 onClick={() => setActiveTab("tasks")}
-                className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                className={`border-b-2 px-3 sm:px-4 py-2 min-h-11 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   activeTab === "tasks"
                     ? "border-primary text-primary"
                     : "border-transparent text-muted-foreground hover:text-foreground"

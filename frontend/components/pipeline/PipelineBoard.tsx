@@ -277,7 +277,7 @@ export function PipelineBoard({
   const isBoardEmpty = boardData.total_active_leads === 0 && closedCount === 0;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8.5rem)] min-h-[500px]">
+    <div className="flex flex-col h-[calc(100dvh-7.5rem)] min-h-[460px]">
       {/* Top Filter and Actions Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4 shrink-0">
         <div className="flex items-center gap-3">
@@ -410,7 +410,7 @@ export function PipelineBoard({
 
       {/* Undo Toast Banner */}
       {lastUndo && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-lg border border-border bg-popover px-4 py-2.5 text-xs text-popover-foreground shadow-lg animate-in fade-in slide-in-from-bottom-2">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-50 flex items-center justify-between gap-3 rounded-lg border border-border bg-popover px-4 py-2.5 text-xs text-popover-foreground shadow-lg animate-in fade-in slide-in-from-bottom-2">
           <span>
             Moved <strong>{lastUndo.leadName}</strong> to{" "}
             <strong>{STAGE_TITLES[lastUndo.newStage] || lastUndo.newStage}</strong>.

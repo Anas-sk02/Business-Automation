@@ -1048,4 +1048,36 @@ test.describe("Phase 7 Regression Suite", () => {
     expect(seriousOrCritical).toEqual([]);
     expect(monitors.getReport().pageErrors).toEqual([]);
   });
+
+  test("[MOBILE-SIGNOUT] Zero horizontal overflow on 390px mobile and Sign Out clears session cleanly", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const landingOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(landingOverflow, "Landing mobile horizontal overflow").toBeLessThanOrEqual(2);
+
+    await signInAsTestUser(page);
+
+    for (const route of ["/today", "/inbox", "/campaigns", "/campaigns/new", "/pipeline", "/tasks", "/analytics", "/settings"]) {
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 10_000 }).catch(() => {});
+      await page.waitForTimeout(200);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      );
+      expect(overflow, `Mobile horizontal overflow on ${route}@390`).toBeLessThanOrEqual(2);
+    }
+
+    // Open header User Menu and click Sign out
+    const headerButtons = page.locator("header button");
+    await headerButtons.last().click();
+    await page.locator('[role="menuitem"]', { hasText: "Sign out" }).click();
+    await page.waitForURL("**/login", { timeout: 15_000 });
+
+    // Navigating back to protected route after sign out must stay on /login
+    await page.goto("/today", { waitUntil: "domcontentloaded" });
+    await page.waitForURL(/\/login/, { timeout: 15_000 });
+  });
 });
