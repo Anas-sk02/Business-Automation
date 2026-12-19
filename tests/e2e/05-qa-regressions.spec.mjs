@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { attachRuntimeMonitors, signInAsTestUser } from "./helpers.mjs";
+import { attachRuntimeMonitors, signInAsTestUser, TEST_EMAIL, TEST_PASSWORD } from "./helpers.mjs";
 
 test.describe("Phase 7 Regression Suite", () => {
   test("[S1-01] Header theme toggle causes zero hydration mismatch on dark-mode reload", async ({ page }) => {
@@ -1058,7 +1058,11 @@ test.describe("Phase 7 Regression Suite", () => {
     );
     expect(landingOverflow, "Landing mobile horizontal overflow").toBeLessThanOrEqual(2);
 
-    await signInAsTestUser(page);
+    await page.goto("/login", { waitUntil: "domcontentloaded" });
+    await page.fill("#email", TEST_EMAIL);
+    await page.fill("#password", TEST_PASSWORD);
+    await page.click('button[type="submit"]');
+    await page.waitForURL("**/today", { timeout: 25_000 });
 
     for (const route of ["/today", "/inbox", "/campaigns", "/campaigns/new", "/pipeline", "/tasks", "/analytics", "/settings"]) {
       await page.goto(route, { waitUntil: "domcontentloaded" });
@@ -1068,6 +1072,28 @@ test.describe("Phase 7 Regression Suite", () => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth
       );
       expect(overflow, `Mobile horizontal overflow on ${route}@390`).toBeLessThanOrEqual(2);
+    }
+
+    await page.goto("/settings?tab=suppression", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 10_000 }).catch(() => {});
+    const supScroll = page.locator('[aria-label="Suppressed contacts list"]');
+    if ((await supScroll.count()) > 0) {
+      const canScrollRight = await supScroll.evaluate((el) => {
+        el.scrollLeft = 200;
+        return el.scrollWidth > el.clientWidth && el.scrollLeft > 0;
+      });
+      expect(canScrollRight, "Suppression table must scroll horizontally on 390px mobile").toBe(true);
+    }
+
+    await page.goto("/analytics", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelectorAll('main [data-slot="skeleton"], main .animate-pulse').length === 0, { timeout: 10_000 }).catch(() => {});
+    const costScroll = page.locator('[aria-label="Service cost breakdown"]');
+    if ((await costScroll.count()) > 0) {
+      const canScrollCost = await costScroll.evaluate((el) => {
+        el.scrollLeft = 200;
+        return el.scrollWidth > el.clientWidth && el.scrollLeft > 0;
+      });
+      expect(canScrollCost, "CostBreakdown table must scroll horizontally on 390px mobile").toBe(true);
     }
 
     // Open header User Menu and click Sign out

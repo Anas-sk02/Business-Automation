@@ -701,7 +701,7 @@ export function LeadTable({
 
       {/* Leads Table Container */}
       <div className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
-        <Table className="w-full text-xs">
+        <Table className="w-full min-w-[660px] text-xs">
           <TableHeader className="bg-muted/70 sticky top-0 border-b border-border">
             <TableRow className="hover:bg-transparent">
               {/* Business Name Column */}

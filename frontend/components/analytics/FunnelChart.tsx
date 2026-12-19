@@ -105,8 +105,8 @@ export function FunnelChart({ funnel }: FunnelChartProps) {
           <div className="text-xs font-semibold text-muted-foreground mb-2">
             Funnel summary data
           </div>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Funnel summary data">
-            <table className="w-full text-left text-xs text-muted-foreground">
+          <div className="w-full max-w-full overflow-x-auto touch-pan-x [-webkit-overflow-scrolling:touch]" tabIndex={0} role="region" aria-label="Funnel summary data">
+            <table className="w-full min-w-[460px] text-left text-xs text-muted-foreground">
               <thead>
                 <tr className="border-b border-border/60 text-foreground">
                   <th className="py-1.5 font-medium">Stage</th>

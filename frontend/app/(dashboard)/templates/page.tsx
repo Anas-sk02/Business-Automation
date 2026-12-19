@@ -143,8 +143,8 @@ export default function TemplatesPage() {
         </CardHeader>
 
         <CardContent>
-          <div className="border border-border rounded-md overflow-x-auto" tabIndex={0} role="region" aria-label="Built-in outreach playbooks">
-            <table className="w-full text-left text-xs">
+          <div className="w-full max-w-full border border-border rounded-md overflow-x-auto touch-pan-x [-webkit-overflow-scrolling:touch]" tabIndex={0} role="region" aria-label="Built-in outreach playbooks">
+            <table className="w-full min-w-[600px] text-left text-xs">
               <thead className="bg-muted/70 border-b border-border">
                 <tr className="text-foreground/80 font-semibold">
                   <th className="py-2.5 px-4">Playbook Name</th>

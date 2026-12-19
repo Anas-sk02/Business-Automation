@@ -33,7 +33,7 @@ export default function SettingsPage() {
 
       {/* Tab Navigation */}
       <div
-        className="flex overflow-x-auto gap-5 sm:gap-6 border-b border-border"
+        className="flex overflow-x-auto touch-pan-x [-webkit-overflow-scrolling:touch] gap-5 sm:gap-6 border-b border-border"
         role="tablist"
         aria-label="Settings sections"
       >

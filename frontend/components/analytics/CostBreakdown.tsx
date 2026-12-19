@@ -115,44 +115,49 @@ export function CostBreakdown({ costs }: CostBreakdownProps) {
         </div>
 
         {/* Cost Table by Service per UI-UX.md §6.11 */}
-        <div className="border border-border rounded-md overflow-hidden">
-          <table className="w-full text-left text-xs">
+        <div
+          className="w-full max-w-full border border-border rounded-md overflow-x-auto touch-pan-x [-webkit-overflow-scrolling:touch]"
+          tabIndex={0}
+          role="region"
+          aria-label="Service cost breakdown"
+        >
+          <table className="w-full min-w-[460px] text-left text-xs">
             <thead className="bg-muted/70 border-b border-border">
-              <tr className="text-foreground/80 font-semibold">
-                <th className="py-2.5 px-4">Service</th>
-                <th className="py-2.5 px-4 text-right">API Calls / Operations</th>
-                <th className="py-2.5 px-4 text-right">Spend (₹ INR)</th>
-                <th className="py-2.5 px-4 text-right">Spend ($ USD)</th>
+              <tr className="text-foreground/80 font-semibold whitespace-nowrap">
+                <th className="py-2.5 px-3 sm:px-4">Service</th>
+                <th className="py-2.5 px-3 sm:px-4 text-right">API Calls / Ops</th>
+                <th className="py-2.5 px-3 sm:px-4 text-right">Spend (₹ INR)</th>
+                <th className="py-2.5 px-3 sm:px-4 text-right">Spend ($ USD)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60 text-foreground">
               {services.map((item) => (
                 <tr key={item.service} className="hover:bg-muted/20">
-                  <td className="py-2.5 px-4 font-medium text-foreground">
+                  <td className="py-2.5 px-3 sm:px-4 font-medium text-foreground whitespace-nowrap">
                     {formatServiceName(item.service)}
                   </td>
-                  <td className="py-2.5 px-4 text-right tabular-nums text-muted-foreground">
+                  <td className="py-2.5 px-3 sm:px-4 text-right tabular-nums text-muted-foreground whitespace-nowrap">
                     {item.api_calls.toLocaleString("en-IN")}
                   </td>
-                  <td className="py-2.5 px-4 text-right font-medium tabular-nums text-foreground">
+                  <td className="py-2.5 px-3 sm:px-4 text-right font-medium tabular-nums text-foreground whitespace-nowrap">
                     {formatInr(item.cost_inr)}
                   </td>
-                  <td className="py-2.5 px-4 text-right tabular-nums text-muted-foreground">
+                  <td className="py-2.5 px-3 sm:px-4 text-right tabular-nums text-muted-foreground whitespace-nowrap">
                     {formatUsd(item.cost_usd)}
                   </td>
                 </tr>
               ))}
             </tbody>
-            <tfoot className="bg-muted/30 border-t border-border font-semibold">
+            <tfoot className="bg-muted/30 border-t border-border font-semibold whitespace-nowrap">
               <tr>
-                <td className="py-2.5 px-4 text-foreground">Total</td>
-                <td className="py-2.5 px-4 text-right tabular-nums text-foreground">
+                <td className="py-2.5 px-3 sm:px-4 text-foreground">Total</td>
+                <td className="py-2.5 px-3 sm:px-4 text-right tabular-nums text-foreground">
                   {services.reduce((acc, curr) => acc + (curr?.api_calls || 0), 0).toLocaleString("en-IN")}
                 </td>
-                <td className="py-2.5 px-4 text-right tabular-nums text-primary">
+                <td className="py-2.5 px-3 sm:px-4 text-right tabular-nums text-primary">
                   {formatInr(costs.total_spend_inr)}
                 </td>
-                <td className="py-2.5 px-4 text-right tabular-nums text-foreground">
+                <td className="py-2.5 px-3 sm:px-4 text-right tabular-nums text-foreground">
                   {formatUsd(costs.total_spend_usd)}
                 </td>
               </tr>

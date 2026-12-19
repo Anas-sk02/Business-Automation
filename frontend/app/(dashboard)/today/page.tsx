@@ -412,7 +412,8 @@ export default function TodayPage() {
         ) : (
           /* Small summary table per UI-UX.md Section 6.2 */
           <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-            <table className="w-full text-left text-xs border-collapse">
+            <div className="w-full max-w-full overflow-x-auto touch-pan-x [-webkit-overflow-scrolling:touch]">
+              <table className="w-full min-w-[420px] text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-border bg-muted/70 text-foreground/80 font-semibold h-9">
                   <th className="px-4 py-2 font-medium">Campaign</th>
@@ -448,6 +449,7 @@ export default function TodayPage() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </section>

@@ -236,10 +236,15 @@ export function SuppressionTable() {
                 </p>
               </div>
             ) : (
-              <div className="border border-border rounded-md overflow-hidden">
-                <table className="w-full text-left text-xs">
+              <div
+                className="w-full max-w-full border border-border rounded-md overflow-x-auto touch-pan-x [-webkit-overflow-scrolling:touch]"
+                tabIndex={0}
+                role="region"
+                aria-label="Suppressed contacts list"
+              >
+                <table className="w-full min-w-[600px] text-left text-xs">
                   <thead className="bg-muted/70 border-b border-border">
-                    <tr className="text-foreground/80 font-semibold">
+                    <tr className="text-foreground/80 font-semibold whitespace-nowrap">
                       <th className="py-2.5 px-4">Suppressed Phone</th>
                       <th className="py-2.5 px-4">Business</th>
                       <th className="py-2.5 px-4">Originating Campaign</th>
@@ -250,29 +255,29 @@ export function SuppressionTable() {
                   <tbody className="divide-y divide-border/60 text-foreground">
                     {records.map((item) => (
                       <tr key={item.id} className="hover:bg-muted/20">
-                        <td className="py-2.5 px-4 font-mono">
+                        <td className="py-2.5 px-4 font-mono whitespace-nowrap">
                           <a
                             href={getSafeTelHref(item.phone)}
                             className="inline-flex items-center gap-1.5 text-foreground hover:text-primary transition-colors font-medium tabular-nums"
                           >
-                            <Phone className="w-3 h-3 text-muted-foreground" />
+                            <Phone className="w-3 h-3 text-muted-foreground shrink-0" />
                             <span>{formatIndianPhone(item.phone)}</span>
                           </a>
                         </td>
-                        <td className="py-2.5 px-4 text-foreground font-medium max-w-[160px] truncate">
+                        <td className="py-2.5 px-4 text-foreground font-medium whitespace-nowrap">
                           {item.business_name || <span className="text-muted-foreground font-normal">Not listed</span>}
                         </td>
-                        <td className="py-2.5 px-4">
-                          <span className="inline-block px-2 py-0.5 rounded text-[11px] bg-muted text-foreground border border-border/80 max-w-[180px] truncate">
+                        <td className="py-2.5 px-4 whitespace-nowrap">
+                          <span className="inline-block px-2 py-0.5 rounded text-[11px] bg-muted text-foreground border border-border/80">
                             {item.campaign_name}
                           </span>
                         </td>
-                        <td className="py-2.5 px-4">
+                        <td className="py-2.5 px-4 whitespace-nowrap">
                           <Badge variant="secondary" className="text-[10px] font-normal">
                             {item.suppression_reason || "Opted out"}
                           </Badge>
                         </td>
-                        <td className="py-2.5 px-4 text-right tabular-nums text-muted-foreground">
+                        <td className="py-2.5 px-4 text-right tabular-nums text-muted-foreground whitespace-nowrap">
                           {formatIndianDate(item.opted_out_at)}
                         </td>
                       </tr>

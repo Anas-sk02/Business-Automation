@@ -194,8 +194,8 @@ export default function CampaignsPage() {
       ) : (
         /* Campaigns Table per UI-UX.md Section 5.5 and 6.3 */
         <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Campaigns list">
-            <table className="w-full text-left text-[13px] border-collapse">
+          <div className="w-full max-w-full overflow-x-auto touch-pan-x [-webkit-overflow-scrolling:touch]" tabIndex={0} role="region" aria-label="Campaigns list">
+            <table className="w-full min-w-[680px] text-left text-[13px] border-collapse">
               <thead>
                 <tr className="border-b border-border bg-muted/70 text-foreground/80 font-semibold h-10 select-none">
                   <th className="px-4 py-2 font-medium">Name</th>

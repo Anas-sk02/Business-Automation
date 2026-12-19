@@ -376,7 +376,7 @@ export function PipelineBoard({
           </p>
         </div>
       ) : (
-        <div className="flex-1 overflow-x-auto overflow-y-hidden pb-2 select-none">
+        <div className="flex-1 overflow-x-auto overflow-y-hidden touch-pan-x [-webkit-overflow-scrolling:touch] pb-2 select-none">
           <div className="flex h-full gap-3.5 min-w-max">
             {/* 9 Working Active Columns */}
             {ACTIVE_PIPELINE_COLUMNS.map((stageKey) => (
